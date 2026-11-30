@@ -392,6 +392,67 @@ html.big .verd .big{font-size:1.5rem;}
 .sync.off{background:var(--amber-bg);color:var(--amber);}
 .who{font-size:.7rem;color:var(--faint);white-space:nowrap;}
 .who button{border:none;background:none;color:var(--faint);text-decoration:underline;font-size:.7rem;}
+
+/* ============ blocco delle 10:30 ============ */
+#apr{position:fixed;inset:0;z-index:97;background:var(--bg);
+  display:flex;align-items:center;justify-content:center;padding:16px;}
+#apr .gbox{max-height:94vh;}
+.aprhint{font-size:.8rem;color:var(--soft);margin:0 0 12px;line-height:1.5;}
+.aprres .row .v.bad{color:var(--red);} .aprres .row .v.ok{color:var(--green);}
+.aprbig{background:var(--red-bg);color:var(--red);border-radius:9px;padding:10px 12px;
+  font-size:.82rem;font-weight:700;margin:10px 0 0;}
+.aprdiff{margin-top:10px;border:1px solid var(--rule);border-radius:10px;overflow:hidden;}
+.aprdiff .dh,.aprdiff .dr{display:grid;grid-template-columns:1fr 70px 70px;gap:6px;padding:7px 11px;font-size:.8rem;}
+.aprdiff .dh{background:var(--bg);font-size:.68rem;font-weight:800;color:var(--faint);}
+.aprdiff .dr{border-top:1px solid var(--rule);font-family:'JetBrains Mono',monospace;font-weight:700;}
+.aprdiff .dr span:nth-child(n+2),.aprdiff .dh span:nth-child(n+2){text-align:right;}
+#aprNota{width:100%;min-height:74px;margin-top:10px;border:1px solid var(--rule);border-radius:10px;
+  padding:10px;font-family:inherit;font-size:.88rem;resize:vertical;background:var(--card);}
+#aprErr{font-size:.78rem;color:var(--red);font-weight:700;min-height:1.1em;margin-top:8px;}
+.gnav.lnk{border:none;background:none;text-decoration:underline;color:var(--faint);padding:10px 4px;}
+#aprDet,#mancia,#manArc{position:fixed;inset:0;z-index:92;background:rgba(31,29,24,.5);
+  display:flex;align-items:center;justify-content:center;padding:16px;}
+body.aprlock{overflow:hidden;}
+
+/* ============ mance POS ============ */
+.manbtn{border:1px solid var(--rule);background:var(--card);color:var(--wine);font-size:.78rem;
+  font-weight:800;padding:6px 11px;border-radius:20px;white-space:nowrap;}
+.manbtn:hover{border-color:var(--wine);}
+#manIn{width:100%;height:60px;text-align:center;font-family:'JetBrains Mono',monospace;
+  font-size:1.8rem;font-weight:700;border:1px solid var(--rule);border-radius:12px;
+  background:var(--card);outline:none;}
+#manIn:focus{border-color:var(--ink);}
+#manOk{width:100%;height:50px;margin-top:10px;border:none;border-radius:11px;background:var(--ink);
+  color:#fff;font-size:.95rem;font-weight:800;}
+#manOk:disabled{background:var(--rule);color:var(--faint);}
+.manlist{margin-top:14px;border-top:1px solid var(--rule);padding-top:8px;}
+.manrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--rule);font-size:.84rem;}
+.manrow .mt{font-family:'JetBrains Mono',monospace;color:var(--faint);font-size:.78rem;width:44px;}
+.manrow .mi{flex:1;font-family:'JetBrains Mono',monospace;font-weight:700;}
+.manrow .mw{font-size:.7rem;color:var(--faint);}
+.manrow.void .mi{text-decoration:line-through;color:var(--faint);}
+.manrow button{border:none;background:none;color:var(--faint);font-size:.74rem;text-decoration:underline;}
+.mantot{display:flex;justify-content:space-between;font-weight:800;font-size:.86rem;padding:10px 0 0;}
+#manMsg{font-size:.78rem;font-weight:700;min-height:1.1em;margin-top:8px;text-align:center;color:var(--green);}
+#manMsg.err{color:var(--red);}
+.mmonth{background:var(--card);border:1px solid var(--rule);border-radius:10px;margin-bottom:8px;overflow:hidden;}
+.mmonth>button{display:flex;align-items:center;gap:10px;width:100%;border:none;background:none;
+  text-align:left;padding:12px;}
+.mmonth .mn{flex:1;font-weight:800;font-size:.9rem;text-transform:capitalize;}
+.mmonth .mn small{display:block;font-weight:600;color:var(--faint);font-size:.72rem;text-transform:none;margin-top:1px;}
+.mmonth .mv{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:.98rem;}
+.mmonth .mdays{border-top:1px solid var(--rule);padding:4px 12px 8px;}
+.mmonth .mdays .mday{display:flex;justify-content:space-between;font-size:.8rem;font-weight:800;padding:10px 0 4px;color:var(--ink);}
+.mmonth .mdays .mday:first-child{padding-top:6px;}
+.mmonth .mdays b{font-family:'JetBrains Mono',monospace;}
+.mmonth .mdays .mit{display:flex;align-items:baseline;gap:10px;font-size:.8rem;padding:3px 0;color:var(--soft);}
+.mmonth .mdays .mit .mt{font-family:'JetBrains Mono',monospace;width:96px;flex-shrink:0;}
+.mmonth .mdays .mit .mt i{font-style:normal;color:var(--faint);font-size:.68rem;}
+.mmonth .mdays .mit .mi{font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--ink);width:80px;}
+.mmonth .mdays .mit .mw{flex:1;font-size:.72rem;color:var(--faint);}
+.mmonth .mdays .mit.void .mi{text-decoration:line-through;color:var(--faint);}
+.histh{flex-wrap:wrap;}
+
 .hide{display:none !important;}
 </style>
 </head>
@@ -433,6 +494,15 @@ html.big .verd .big{font-size:1.5rem;}
         <button data-v="1">Testo grande</button>
       </div>
       <div class="vsd">Caratteri e pulsanti più ampi, per il tablet al banco.</div>
+      <div id="vsDev">
+        <div class="vsl" style="margin-top:18px">Blocco delle 10:30 su questo dispositivo</div>
+        <div class="seg vsseg" id="vsDevSeg">
+          <button data-v="principale">Principale</button>
+          <button data-v="bar">Bar</button>
+          <button data-v="none">Nessuno</button>
+        </div>
+        <div class="vsd" id="vsDevDesc"></div>
+      </div>
       <div id="vsPin">
         <div class="vsl" style="margin-top:18px">Protezione storici</div>
         <div class="vsd" id="pinState" style="margin:0 0 9px"></div>
@@ -521,9 +591,76 @@ html.big .verd .big{font-size:1.5rem;}
         <button data-v="" class="on">Tutti</button>
         <button data-v="pranzo">Pranzo</button>
         <button data-v="sera">Sera</button>
+        <button data-v="apertura">Apertura</button>
       </div>
     </div>
     <div class="gbody" id="arcBody"></div>
+  </div>
+</div>
+
+<div id="apr" class="hide">
+  <div class="gbox" style="max-width:560px">
+    <div class="ghead">
+      <div><div class="gtitle" id="aprTitle">Conteggio delle 10:30</div>
+        <div class="gstep" id="aprSub"></div></div>
+    </div>
+    <div class="gbody">
+      <div id="aprStep1">
+        <p class="aprhint">Conta tutto il contante che c'è ora nel cassetto, taglio per taglio.
+          Il confronto con ieri sera lo fa l'app dopo.</p>
+        <div id="aprGrid"></div>
+        <div class="tot"><span>Totale contato</span><span class="v" id="aprTot">€ 0,00</span></div>
+      </div>
+      <div id="aprStep2" class="hide aprres">
+        <div id="aprRes"></div>
+        <div class="req hide" id="aprReq" style="margin-top:12px"></div>
+        <textarea id="aprNota" placeholder="Nota o motivazione"></textarea>
+      </div>
+      <div id="aprErr"></div>
+    </div>
+    <div class="gfoot">
+      <button class="gnav lnk" id="aprPin">Sblocca con PIN</button>
+      <button class="gnav hide" id="aprBack">‹ Ricontare</button>
+      <button class="gnav p" id="aprNext">Verifica ›</button>
+    </div>
+  </div>
+</div>
+
+<div id="aprDet" class="hide">
+  <div class="gbox" style="max-width:420px">
+    <div class="ghead">
+      <div><div class="gtitle" id="adTitle">Apertura</div>
+        <div class="gstep" id="adSub"></div></div>
+      <button class="gclose" id="adClose" aria-label="Chiudi">×</button>
+    </div>
+    <div class="gbody" id="adBody"></div>
+  </div>
+</div>
+
+<div id="mancia" class="hide">
+  <div class="gbox" style="max-width:380px">
+    <div class="ghead">
+      <div><div class="gtitle">Mancia POS</div>
+        <div class="gstep" id="manSub"></div></div>
+      <button class="gclose" id="manClose" aria-label="Chiudi">×</button>
+    </div>
+    <div class="gbody">
+      <input type="number" id="manIn" step="0.01" inputmode="decimal" placeholder="0,00">
+      <button id="manOk" disabled>Registra mancia</button>
+      <div id="manMsg"></div>
+      <div class="manlist" id="manList"></div>
+    </div>
+  </div>
+</div>
+
+<div id="manArc" class="hide">
+  <div class="gbox">
+    <div class="ghead">
+      <div><div class="gtitle">Storico mance POS</div>
+        <div class="gstep" id="maCount"></div></div>
+      <button class="gclose" id="maClose" aria-label="Chiudi">×</button>
+    </div>
+    <div class="gbody" id="maBody"></div>
   </div>
 </div>
 
@@ -575,6 +712,7 @@ html.big .verd .big{font-size:1.5rem;}
       <span class="notoday hide" id="notToday" title="Torna a oggi">non è oggi</span>
       <span class="today" id="today">oggi</span>
     </div>
+    <button class="manbtn" id="manBtn" title="Registra una mancia pagata con il POS">＋ Mancia POS</button>
     <button class="helpb" id="viewBtn" aria-label="Vista" title="Vista">⚙</button>
     <button class="helpb" id="helpBtn" aria-label="Guida">?</button>
     <span id="lockB"></span>
@@ -626,6 +764,10 @@ html.big .verd .big{font-size:1.5rem;}
       <div class="fld">
         <label>POS / carte <small>dal terminale POS, sezione vendite</small></label>
         <span class="cur">€</span><input type="number" id="fPos" step="0.01" inputmode="decimal" placeholder="0,00">
+      </div>
+      <div class="row hide" id="manRow">
+        <span class="k">Mance nel POS<small id="manRowHint">registrate col pulsante in alto: non sono incasso</small></span>
+        <span class="v" id="manVal">€ 0,00</span>
       </div>
       <div class="fld">
         <label>Altri elettronici <small>app Satispay, buoni pasto, bonifici</small></label>
@@ -753,6 +895,7 @@ html.big .verd .big{font-size:1.5rem;}
 <div class="hist">
   <div class="histh">
     <h2>Ultimi check</h2>
+    <button class="allb" id="manArcBtn">Storico mance</button>
     <button class="allb" id="uscBtn">Storico uscite</button>
     <button class="allb" id="accBtn">Storico acconti</button>
     <button class="allb" id="allBtn">Storico completo</button>
@@ -818,6 +961,7 @@ var barCheck=null, savedBy='', prefillLabel='', uscitePranzo=0;
    e turni: si perdono alla chiusura dell'app, mai scritte sul database */
 var drafts={}, curKey=null;
 var persone=[];
+var mance=[], manceSaved=0, manceUnsub=null, manceWatchDate=null;
 /* lo staff lavora solo sulla cassa bar: filtro visivo dell'interfaccia,
    non un permesso — i dati restano accessibili a entrambi gli account */
 var STAFF_UID='0vQZPEfqGEc342fij5RTItuqlA52';
@@ -1078,7 +1222,12 @@ function recalc(){
     $('tTot').textContent=eur(contatoTot);
   } else { $('cTotale').classList.add('hide'); }
 
-  var atteso = full ? r2(fondoP+fondoB+corr-pos-altri-uTot) : null;
+  /* la mancia pagata col POS è dentro il totale POS ma non è incasso:
+     si toglie dal POS, altrimenti comparirebbe come eccedenza */
+  var manceEff = full ? Math.min(manceUsate(), pos) : 0;
+  $('manRow').classList.toggle('hide', !(full && (manceEff>0 || mance.length)));
+  $('manVal').textContent = eur(full ? manceUsate() : 0);
+  var atteso = full ? r2(fondoP+fondoB+corr-(pos-manceEff)-altri-uTot) : null;
   var diff   = full ? r2(contatoTot-atteso) : null;
   /* regola ferma: la chiusura serale non parte senza il check
      del pranzo della stessa cassa, per entrambe le casse */
@@ -1127,7 +1276,7 @@ function recalc(){
   $('save').disabled = locked || !ready || (needNote && !$('fNota').value.trim());
 
   calc={contatoP:contatoP,contatoB:contatoB,contato:contatoTot,
-        fondoP:fondoP,fondoB:fondoB,corr:corr,pos:pos,altri:altri,
+        fondoP:fondoP,fondoB:fondoB,corr:corr,pos:pos,altri:altri,mance:manceEff,
         uSera:uSera,uPranzo:uscitePranzo,uTot:uTot,
         atteso:atteso,diff:diff,ready:ready,full:full};
 
@@ -1427,6 +1576,7 @@ function buildSummary(){
     L.push(ln('Fondo bar', eur(calc.fondoB)));
     L.push(ln('Corrispettivi', eur(calc.corr)));
     if(calc.pos)   L.push(ln('POS / carte','− '+eur(calc.pos)));
+    if(calc.mance) L.push(ln('  di cui mance','+ '+eur(calc.mance)));
     if(calc.altri) L.push(ln('Altri elettronici','− '+eur(calc.altri)));
     if(calc.uTot){
       L.push(ln('Uscite di cassa','− '+eur(calc.uTot)));
@@ -1618,7 +1768,7 @@ async function load(){
   var C=CASSE[cassa], full=C.full;
   curKey=draftKey(cassa,date,turno);
   $('msg').textContent='';
-  qty={}; uscite=[]; targetOverride=null; targetOverrideB=null; savedBy=''; prefillLabel='';
+  qty={}; uscite=[]; targetOverride=null; targetOverrideB=null; savedBy=''; prefillLabel=''; manceSaved=0;
   integ={ principale:{src:'riserva',qty:{}}, bar:{src:'altra',qty:{}} };
   $('fNota').value=''; $('fCorr').value=''; $('fPos').value=''; $('fAltri').value='';
 
@@ -1687,6 +1837,7 @@ async function load(){
     try{
       var e=JSON.parse(raw);
       qty=e.qty||{}; uscite=e.uscite||[]; savedBy=e.by||'';
+      manceSaved = (typeof e.mance==='number') ? e.mance : 0;
       if(e.fondoP!==undefined && e.fondoP!==null) $('fFondo').value=e.fondoP;
       if(e.fondoB!==undefined && e.fondoB!==null) $('fFondoBar').value=e.fondoB;
       $('fCorr').value = (e.corr===undefined||e.corr===null)?'':e.corr;
@@ -1710,9 +1861,18 @@ async function load(){
   gStep = locked ? 99 : 0;
   renderGuided();
   if(liveHist) watchCurrent();
+  watchMance();
 }
 
 /* ===================== salvataggio ===================== */
+var TRANK={sera:0,pranzo:1,apertura:2};     /* dentro lo stesso giorno: dal più recente */
+async function addHist(entry){
+  hist=hist.filter(function(h){ return !(h.c===entry.c&&h.d===entry.d&&h.t===entry.t); });
+  hist.push(entry);
+  hist.sort(function(a,b){ return b.d.localeCompare(a.d) || ((TRANK[a.t]||0)-(TRANK[b.t]||0)); });
+  if(hist.length>300) hist=hist.slice(0,300);
+  await store.set('hist',JSON.stringify(hist));
+}
 async function doSave(){
   if(locked)return;
   var me = fbAuth.currentUser ? (fbAuth.currentUser.email||'') : '';
@@ -1726,7 +1886,7 @@ async function doSave(){
     p.uscite=uscite; p.fondoP=calc.fondoP; p.fondoB=calc.fondoB;
     p.corr=calc.corr; p.pos=calc.pos; p.altri=calc.altri; p.uTot=calc.uTot;
     p.contatoBar=calc.contatoB; p.contatoTot=calc.contato;
-    p.atteso=calc.atteso; p.diff=calc.diff;
+    p.atteso=calc.atteso; p.diff=calc.diff; p.mance=calc.mance||0;
     if(turno==='sera'){
       p.keep=chiusura.keep;  p.keepTot=chiusura.keepTot;  p.takeTot=chiusura.takeTot;  p.target=targetOverride;
       p.keepB=chiusuraB.keep;p.keepTotB=chiusuraB.keepTot;p.takeTotB=chiusuraB.takeTot;p.targetB=targetOverrideB;
@@ -1738,12 +1898,8 @@ async function doSave(){
   if(!ok){ $('msg').textContent='Salvataggio non riuscito.'; return; }
   savedBy=me;
 
-  hist=hist.filter(function(h){ return !(h.c===cassa&&h.d===date&&h.t===turno); });
-  hist.push({c:cassa,d:date,t:turno,diff:calc.full?calc.diff:null,
+  await addHist({c:cassa,d:date,t:turno,diff:calc.full?calc.diff:null,
              contato:calc.full?calc.contato:calc.contatoP, by:me});
-  hist.sort(function(a,b){ return b.d.localeCompare(a.d) || (a.t==='sera'?-1:1); });
-  if(hist.length>150) hist=hist.slice(0,150);
-  await store.set('hist',JSON.stringify(hist));
 
   /* chiusura serale della sola cassa bar */
   if(!calc.full && turno==='sera' && chiusura.keepTot>0 && (!lastFondo || date>=lastFondo.date)){
@@ -1768,6 +1924,7 @@ async function doSave(){
 
   delete drafts[curKey];
   kvCacheAt=0;                       /* archivi da ricaricare alla prossima apertura */
+  manceSaved = calc.full ? (calc.mance||0) : 0;   /* il check salvato tiene le mance di quel momento */
   setLocked(true); renderPrefill(); renderDone();
   $('msg').textContent='Check salvato.'; showShare(); renderHist();
   gStep=99; renderGuided();
@@ -1780,11 +1937,13 @@ function applyRole(){
     $('segC').classList.add('hide');       /* niente selettore cassa */
     $('uscBtn').classList.add('hide');     /* uscite e acconti sono della principale */
     $('accBtn').classList.add('hide');
+    $('manArcBtn').classList.add('hide');  /* lo storico mance è del titolare */
     $('arcC').classList.add('hide');       /* filtro cassa nell'archivio */
   } else {
     $('segC').classList.remove('hide');
     $('uscBtn').classList.remove('hide');
     $('accBtn').classList.remove('hide');
+    $('manArcBtn').classList.remove('hide');
     $('arcC').classList.remove('hide');
   }
 }
@@ -1908,7 +2067,7 @@ $('pinIn').oninput=function(){ $('pinIn').value=$('pinIn').value.replace(/\D/g,'
 $('pinIn').onkeydown=function(e){ if(e.key==='Enter') $('pinOk').click(); };
 
 /* chiede il PIN se impostato; resta sbloccato per qualche minuto */
-async function requirePin(){
+async function requirePin(title,sub){
   await loadPin();
   if(!pinData) return true;
   if(Date.now()<pinUntil) return true;
@@ -1917,7 +2076,7 @@ async function requirePin(){
     if(Date.now()<pinLockUntil){
       err='Troppi tentativi. Riprova tra '+Math.ceil((pinLockUntil-Date.now())/1000)+' secondi.';
     }
-    var v=await askPin('Storico protetto','Inserisci il PIN',err);
+    var v=await askPin(title||'Storico protetto',sub||'Inserisci il PIN',err);
     if(v===null) return false;
     if(Date.now()<pinLockUntil){ continue; }
     if(await pinMatches(v)){
@@ -1989,7 +2148,7 @@ function renderViewSet(){
     : 'Tutto su una schermata. Più veloce quando si conosce il flusso.';
 }
 $('viewBtn').onclick=async function(){
-  renderViewSet(); await loadPin(); renderPinSet(); $('viewSet').classList.remove('hide');
+  renderViewSet(); await loadPin(); renderPinSet(); renderDevSet(); $('viewSet').classList.remove('hide');
 };
 $('vsClose').onclick=function(){ $('viewSet').classList.add('hide'); };
 $('viewSet').onclick=function(e){ if(e.target===$('viewSet')) $('viewSet').classList.add('hide'); };
@@ -2055,19 +2214,21 @@ function histRow(h, onPick, grouped){
   var d=document.createElement('span'); d.className='hdot '+h.c;
   var t=document.createElement('span'); t.className='htxt';
   var who = h.by ? String(h.by).split('@')[0] : '';
-  var turnoLbl = (h.t==='pranzo'?'Pranzo':'Sera');
+  var turnoLbl = (h.t==='pranzo'?'Pranzo':h.t==='apertura'?'Apertura 10:30':'Sera');
   /* nell'archivio la data è già nell'intestazione del giorno */
   t.innerHTML = grouped
     ? CASSE[h.c].nome+' · '+turnoLbl + (who?'<small>'+who+'</small>':'')
     : fmtD(h.d)+'<small>'+CASSE[h.c].nome+' · '+turnoLbl+(who?' · '+who:'')+'</small>';
   var a=document.createElement('span');
-  if(h.diff===null||h.diff===undefined){ a.className='hamt na'; a.textContent=eur(h.contato||0); }
+  if(h.skip){ a.className='hamt bad'; a.textContent='saltata'; }
+  else if(h.diff===null||h.diff===undefined){ a.className='hamt na'; a.textContent=eur(h.contato||0); }
   else {
     var ok=Math.abs(h.diff)<0.005;
     a.className='hamt '+(ok?'ok':'bad'); a.textContent=ok?'✓':sgn(h.diff);
   }
   b.appendChild(d); b.appendChild(t); b.appendChild(a);
   b.onclick=function(){
+    if(h.t==='apertura'){ if(onPick) onPick(); openAprDet(h); return; }
     cassa=h.c; date=h.d; turno=h.t;
     if(onPick) onPick();
     load(); window.scrollTo({top:0,behavior:'smooth'});
@@ -2076,8 +2237,9 @@ function histRow(h, onPick, grouped){
 }
 
 function renderHist(){
-  var l=$('histList'), vis=visibleHist();
-  $('allBtn').classList.toggle('hide', vis.length<=4);
+  var l=$('histList'), all=visibleHist();
+  var vis=all.filter(function(h){ return h.t!=='apertura'; });
+  $('allBtn').classList.toggle('hide', all.length<=Math.min(4,vis.length));
   if(!vis.length){ l.innerHTML='<div class="hempty">Nessun check registrato.</div>'; return; }
   l.innerHTML='';
   vis.slice(0,4).forEach(function(h){ l.appendChild(histRow(h)); });
@@ -2294,7 +2456,7 @@ function startLive(){
   if(liveHist) return;
   liveHist = onSnapshot(doc(fbDb,'kv','hist'), {includeMetadataChanges:true}, function(d){
     if(d.exists()){
-      try{ hist=JSON.parse(d.data().v)||[]; renderHist(); renderDone(); }catch(e){}
+      try{ hist=JSON.parse(d.data().v)||[]; renderHist(); renderDone(); checkApertura(); }catch(e){}
     }
     setSync(!d.metadata.fromCache);
   }, function(err){
@@ -2405,6 +2567,20 @@ var GUIDE=[
     '<p>Contano allo stesso modo nel calcolo — sono contante che esce — ma restano separati negli storici, così sai quanto ha preso ciascuno.</p>'+
     '<div class="tip">Le uscite non registrate sono la causa più frequente di differenze inspiegabili.</div>'},
 
+ {t:'Il conteggio delle 10:30',
+  h:'<p>Sui dispositivi delle casse, <b>dalle 10:30</b> compare una schermata che blocca l\'app finché non si <b>riconta il contante</b>. Serve a vedere se quello che è rimasto in cassetto coincide con quello che avevi lasciato ieri sera.</p>'+
+    '<ul><li>Conta i tagli nel cassetto, senza guardare il fondo di ieri.</li>'+
+    '<li>Premi <b>Verifica</b>: l\'app mostra differenza totale, tagli diversi e eventuali <b>50 / 100 rimasti</b>.</li>'+
+    '<li>Se la differenza supera la soglia, o ci sono 50 / 100, scrivi una <b>nota</b> per salvare.</li></ul>'+
+    '<p>Se l\'app viene aperta dopo le 10:30, la schermata compare subito. Il conteggio resta nello <b>Storico</b> (filtro "Apertura") con chi e quando.</p>'+
+    '<div class="tip">Si salta solo con il <b>PIN del titolare</b>. Quale cassa vale su ogni dispositivo si sceglie da ⚙ → "Blocco delle 10:30".</div>'},
+
+ {t:'Mance pagate col POS',
+  h:'<p>Quando un cliente lascia la mancia con il POS, premi <b>＋ Mancia POS</b> in alto e scrivi <b>solo l\'importo</b>: data, ora e chi la registra li mette l\'app. Può farlo anche chi lavora al bar.</p>'+
+    '<p>La mancia è già dentro il totale POS ma <b>non è un incasso</b>: l\'app la toglie dal POS nel calcolo del contante atteso. Se non la registri, la differenza compare come <b>eccedenza</b> di pari importo.</p>'+
+    '<p>Per annullare una mancia sbagliata serve il PIN del titolare. A fine mese il titolare trova totale, numero e media in <b>Storico mance</b> (con PIN).</p>'+
+    '<div class="tip">Dopo mezzanotte e fino alle 4 le mance contano per il servizio del giorno prima.</div>'},
+
  {t:'Leggere il risultato',
   h:'<p>Il riquadro colorato dice subito com\'è andata:</p>'+
     '<ul><li><b>Verde "Quadra"</b> — contante e vendite coincidono.</li>'+
@@ -2456,6 +2632,10 @@ $('gNext').onclick=function(){ if(gI<GUIDE.length-1){ gI++; gRender(); } else gC
 $('guide').onclick=function(e){ if(e.target===$('guide')) gClose(); };
 document.addEventListener('keydown',function(e){
   if(e.key==='Escape' && !$('pinBox').classList.contains('hide')){ pinDone(null); return; }
+  if(e.key==='Escape' && !$('apr').classList.contains('hide')) return;   /* il blocco non si chiude */
+  if(e.key==='Escape' && !$('aprDet').classList.contains('hide')){ $('aprDet').classList.add('hide'); return; }
+  if(e.key==='Escape' && !$('mancia').classList.contains('hide')){ $('mancia').classList.add('hide'); return; }
+  if(e.key==='Escape' && !$('manArc').classList.contains('hide')){ $('manArc').classList.add('hide'); return; }
   if(e.key==='Escape' && !$('confirmSave').classList.contains('hide')){
     $('confirmSave').classList.add('hide'); return;
   }
@@ -2480,6 +2660,447 @@ document.addEventListener('keydown',function(e){
   if(e.key==='ArrowLeft' && gI>0) $('gPrev').click();
 });
 
+/* ===================== utilità ===================== */
+function withTimeout(p,ms,def){
+  return Promise.race([p, new Promise(function(r){ setTimeout(function(){ r(def); },ms); })]);
+}
+function whoName(by){ return by ? String(by).split('@')[0] : ''; }
+function hhmm(ts){ return new Date(ts).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}); }
+
+/* ===================== conteggio delle 10:30 =====================
+   Su ogni dispositivo si sceglie a quale cassa appartiene (⚙).
+   Dalle 10:30, se l'apertura di oggi per quella cassa non c'è, una
+   schermata a tutto campo blocca l'app finché il contante non viene
+   riconteggiato. Il blocco si toglie solo con il PIN del titolare.   */
+var APERTURA_MIN=10*60+30;      /* le 10:30, in minuti dalla mezzanotte */
+var aprQty={}, aprStep=1, aprCassa=null, aprDay=null, aprRef=null, aprChecking=false, aprSaving=false;
+
+function getDevice(){
+  try{ var v=localStorage.getItem('quadra:device'); return (v==='principale'||v==='bar')?v:'none'; }
+  catch(e){ return 'none'; }
+}
+function setDevice(v){ try{ localStorage.setItem('quadra:device',v); }catch(e){} }
+function deviceCassa(){
+  var d=getDevice();
+  if(d==='none') return null;
+  if(isStaff && d==='principale') return null;   /* lo staff lavora solo sul bar */
+  return d;
+}
+function aprDoneToday(c,d){
+  for(var i=0;i<hist.length;i++){
+    if(hist[i].c===c && hist[i].d===d && hist[i].t==='apertura') return true;
+  }
+  return false;
+}
+/* nel programma per PC il blocco porta la finestra in primo piano; nel browser non fa nulla */
+function hostBlock(v){ try{ if(window.quadraHost && window.quadraHost.block) window.quadraHost.block(!!v); }catch(e){} }
+function hideApr(){
+  hostBlock(false);
+  $('apr').classList.add('hide');
+  document.body.classList.remove('aprlock');
+  aprCassa=null; aprDay=null;
+}
+async function checkApertura(){
+  if(!fbAuth.currentUser || aprChecking || aprSaving) return;
+  var c=deviceCassa();
+  var nowD=new Date();
+  if(!c || nowD.getHours()*60+nowD.getMinutes()<APERTURA_MIN){ hideApr(); return; }
+  var d=today();
+  if(aprDoneToday(c,d)){ hideApr(); return; }
+  if(!$('apr').classList.contains('hide') && aprCassa===c && aprDay===d) return;  /* già mostrato */
+  aprChecking=true;
+  try{
+    /* conferma diretta: lo storico locale potrebbe essere in ritardo */
+    var raw=await store.get(key(c,d,'apertura'));
+    if(raw){ hideApr(); return; }
+    await showApr(c,d);
+  } finally { aprChecking=false; }
+}
+async function showApr(c,d){
+  aprCassa=c; aprDay=d; aprQty={}; aprStep=1; aprRef=null;
+  var raw=await store.get('fondo:'+c);
+  if(raw){ try{ var o=JSON.parse(raw); if(o && o.qty) aprRef=o; }catch(e){} }
+  $('aprTitle').textContent='Conteggio delle 10:30 · '+CASSE[c].nome;
+  $('aprSub').textContent=fmtD(d)+' · serve per continuare a usare l\'app';
+  $('aprNota').value=''; $('aprErr').textContent='';
+  buildAprGrid(); renderApr();
+  $('apr').classList.remove('hide');
+  document.body.classList.add('aprlock');
+  hostBlock(true);
+  window.scrollTo(0,0);
+}
+
+/* griglia dei tagli, uguale a quella dei check ma con stato proprio */
+function buildAprGrid(){
+  var g=$('aprGrid'); g.innerHTML='';
+  function group(vals,cls,label){
+    var l=document.createElement('div'); l.className='glab'; l.textContent=label; g.appendChild(l);
+    var grid=document.createElement('div'); grid.className='dgrid';
+    vals.forEach(function(v){
+      var cell=document.createElement('div'); cell.className='dcell '+cls;
+      var tag=document.createElement('span'); tag.className='dtag'; tag.textContent=dLab(v);
+      var ctrl=document.createElement('div'); ctrl.className='dctrl';
+      var mi=document.createElement('button'); mi.className='dstep'; mi.textContent='−';
+      mi.setAttribute('aria-label','Togli un pezzo da '+dLab(v));
+      var inp=document.createElement('input'); inp.type='number'; inp.min='0'; inp.inputMode='numeric';
+      inp.placeholder='0'; inp.setAttribute('aria-label','Quantità '+dLab(v));
+      inp.dataset.d=String(v);
+      var pl=document.createElement('button'); pl.className='dstep'; pl.textContent='+';
+      pl.setAttribute('aria-label','Aggiungi un pezzo da '+dLab(v));
+      var sub=document.createElement('span'); sub.className='dsub';
+      function upd(){
+        var q=Math.max(0,parseInt(inp.value,10)||0);
+        aprQty[v]=q; sub.textContent=q?eur(q*v):''; sub.className='dsub'+(q?' has':'');
+        cell.classList.toggle('on',q>0);
+        $('aprTot').textContent=eur(sumQty(aprQty)); renderApr();
+      }
+      mi.onclick=function(){ inp.value=Math.max(0,(parseInt(inp.value,10)||0)-1)||''; upd(); };
+      pl.onclick=function(){ inp.value=(parseInt(inp.value,10)||0)+1; upd(); };
+      inp.oninput=upd;
+      ctrl.appendChild(mi); ctrl.appendChild(inp); ctrl.appendChild(pl);
+      cell.appendChild(tag); cell.appendChild(ctrl); cell.appendChild(sub);
+      grid.appendChild(cell);
+    });
+    g.appendChild(grid);
+  }
+  group(NOTES,'note','Banconote');
+  group(COINS,'coin','Monete');
+  $('aprTot').textContent=eur(0);
+}
+
+/* confronto tra il conteggio e il fondo lasciato ieri sera */
+function aprCompute(){
+  var tot=sumQty(aprQty);
+  var res={tot:tot, ref:null, refDate:null, diff:null, rows:[], big:[], needNote:false};
+  if(aprRef){
+    res.ref=aprRef.total; res.refDate=aprRef.date;
+    res.diff=r2(tot-aprRef.total);
+    ALL.forEach(function(v){
+      var a=(aprRef.qty&&aprRef.qty[v])||0, b=aprQty[v]||0;
+      if(a!==b) res.rows.push({v:v,att:a,cont:b});
+    });
+  }
+  BIG.forEach(function(v){ if((aprQty[v]||0)>0) res.big.push({v:v,q:aprQty[v]}); });
+  res.needNote = res.big.length>0 || (res.diff!==null && Math.abs(res.diff)>soglia);
+  return res;
+}
+function aprDiffTable(rows){
+  if(!rows.length) return '';
+  var h='<div class="aprdiff"><div class="dh"><span>Taglio</span><span>Ieri sera</span><span>Ora</span></div>';
+  rows.forEach(function(r){
+    h+='<div class="dr"><span>'+dLab(r.v)+'</span><span>'+r.att+'</span><span>'+r.cont+'</span></div>';
+  });
+  return h+'</div>';
+}
+function aprBigTxt(big){
+  return 'Banconote da 50 / 100 ancora in cassa: '+big.map(function(b){
+    return b.q+' × '+dLab(b.v); }).join(', ')+'. Dovevano essere tolte ieri sera.';
+}
+
+function renderApr(){
+  var s1=aprStep===1;
+  $('aprStep1').classList.toggle('hide',!s1);
+  $('aprStep2').classList.toggle('hide',s1);
+  $('aprBack').classList.toggle('hide',s1);
+  var tot=sumQty(aprQty);
+  if(s1){
+    $('aprNext').textContent='Verifica ›';
+    $('aprNext').disabled = tot<=0;
+    return;
+  }
+  var r=aprCompute(), h='';
+  if(r.ref===null){
+    h+='<div class="row"><span class="k">Contato ora</span><span class="v">'+eur(r.tot)+'</span></div>';
+    h+='<div class="tip" style="margin-top:10px">Nessun fondo registrato ieri sera: questo conteggio resta come riferimento, senza confronto.</div>';
+  } else {
+    var ok=Math.abs(r.diff)<0.005;
+    h+='<div class="row"><span class="k">Lasciato la sera prima<small>fondo del '+fmtD(r.refDate)+'</small></span><span class="v">'+eur(r.ref)+'</span></div>';
+    h+='<div class="row"><span class="k">Contato ora</span><span class="v">'+eur(r.tot)+'</span></div>';
+    h+='<div class="row"><span class="k">Esito</span><span class="v '+(ok?'ok':'bad')+'">'+(ok?'✓ Quadra':(r.diff<0?'Mancano ':'Eccedenza ')+eur(Math.abs(r.diff)))+'</span></div>';
+    if(r.rows.length){
+      h+='<div class="glab" style="margin-top:12px">Tagli diversi da ieri sera</div>'+aprDiffTable(r.rows);
+    }
+  }
+  if(r.big.length) h+='<div class="aprbig">'+aprBigTxt(r.big)+'</div>';
+  $('aprRes').innerHTML=h;
+  var req=$('aprReq');
+  if(r.needNote){
+    req.classList.remove('hide');
+    req.textContent = r.big.length && !(r.diff!==null&&Math.abs(r.diff)>soglia)
+      ? 'Nota obbligatoria: ci sono banconote da 50 / 100 in cassa'
+      : 'Nota obbligatoria: la differenza supera la soglia di € '+soglia;
+  } else req.classList.add('hide');
+  $('aprNota').placeholder = r.needNote ? 'Spiega cos\'è successo (obbligatoria)' : 'Nota (facoltativa)';
+  $('aprNext').textContent='Salva e sblocca';
+  $('aprNext').disabled = aprSaving || (r.needNote && !$('aprNota').value.trim());
+}
+$('aprNota').oninput=function(){ if(aprStep===2) renderApr(); };
+$('aprBack').onclick=function(){ aprStep=1; $('aprErr').textContent=''; renderApr(); };
+$('aprNext').onclick=function(){
+  if(aprStep===1){ if(sumQty(aprQty)<=0) return; aprStep=2; $('aprErr').textContent=''; renderApr(); window.scrollTo(0,0); }
+  else aprSave(false);
+};
+$('aprPin').onclick=function(){ aprSave(true); };
+
+async function aprSave(skipped){
+  if(aprSaving || !aprCassa) return;
+  var c=aprCassa, d=aprDay, me=fbAuth.currentUser?(fbAuth.currentUser.email||''):'';
+  var p, entry;
+  if(skipped){
+    await loadPin();
+    if(!pinData){
+      $('aprErr').textContent='Il PIN del titolare non è impostato: per proseguire conta il contante.';
+      return;
+    }
+    pinUntil=0;
+    var ok=await requirePin('Sblocco del titolare','Inserisci il PIN del titolare');
+    pinUntil=0;      /* lo sblocco non deve lasciare aperti gli storici su questo dispositivo */
+    if(!ok) return;
+    p={skipped:true, by:me, ts:Date.now()};
+    entry={c:c,d:d,t:'apertura',diff:null,contato:null,by:me,skip:true};
+  } else {
+    var r=aprCompute();
+    var nota=$('aprNota').value.trim();
+    if(r.needNote && !nota) return;
+    p={qty:aprQty, contato:r.tot, ref:r.ref, refDate:r.refDate, diff:r.diff,
+       rows:r.rows, big:r.big, nota:nota, by:me, ts:Date.now()};
+    entry={c:c,d:d,t:'apertura',diff:r.diff,contato:r.tot,by:me};
+  }
+  aprSaving=true; $('aprNext').disabled=true; $('aprErr').textContent='Salvataggio…';
+  /* senza rete Firestore tiene la scrittura in locale e la invia dopo:
+     non si resta bloccati ad aspettare la conferma del server */
+  var okW=await withTimeout(store.set(key(c,d,'apertura'),JSON.stringify(p)),4000,true);
+  if(okW===false){
+    aprSaving=false; $('aprErr').textContent='Salvataggio non riuscito. Riprova.'; renderApr(); return;
+  }
+  await withTimeout(addHist(entry),4000,true);
+  kvCacheAt=0;
+  aprSaving=false;
+  hideApr(); renderHist(); renderDone();
+}
+
+/* dettaglio di un'apertura, dallo storico */
+async function openAprDet(h){
+  $('adTitle').textContent='Apertura delle 10:30 · '+CASSE[h.c].nome;
+  $('adSub').textContent=fmtD(h.d);
+  $('adBody').innerHTML='<div class="hempty">Caricamento…</div>';
+  $('aprDet').classList.remove('hide');
+  var raw=await store.get(key(h.c,h.d,'apertura')), e=null;
+  if(raw){ try{ e=JSON.parse(raw); }catch(x){} }
+  if(!e){ $('adBody').innerHTML='<div class="hempty">Dettaglio non disponibile.</div>'; return; }
+  var who=whoName(e.by), when=hhmm(e.ts), b='';
+  if(e.skipped){
+    b+='<div class="aprbig">Conteggio saltato con il PIN del titolare.</div>';
+    b+='<div class="row"><span class="k">Sbloccato da</span><span class="v">'+(who||'—')+' · '+when+'</span></div>';
+  } else {
+    b+='<div class="row"><span class="k">Contato da</span><span class="v">'+(who||'—')+' · '+when+'</span></div>';
+    if(e.ref!==null && e.ref!==undefined){
+      var ok=Math.abs(e.diff)<0.005;
+      b+='<div class="row"><span class="k">Lasciato la sera prima'+(e.refDate?'<small>fondo del '+fmtD(e.refDate)+'</small>':'')+'</span><span class="v">'+eur(e.ref)+'</span></div>';
+      b+='<div class="row"><span class="k">Contato</span><span class="v">'+eur(e.contato)+'</span></div>';
+      b+='<div class="row"><span class="k">Esito</span><span class="v '+(ok?'ok':'bad')+'">'+(ok?'✓ Quadra':sgn(e.diff))+'</span></div>';
+    } else {
+      b+='<div class="row"><span class="k">Contato</span><span class="v">'+eur(e.contato)+'</span></div>';
+      b+='<div class="tip" style="margin-top:10px">Nessun fondo di riferimento: nessun confronto.</div>';
+    }
+    if(e.rows && e.rows.length) b+='<div class="glab" style="margin-top:12px">Tagli diversi da ieri sera</div>'+aprDiffTable(e.rows);
+    if(e.big && e.big.length) b+='<div class="aprbig">'+aprBigTxt(e.big)+'</div>';
+    if(e.nota) b+='<div class="tip" style="margin-top:10px">Nota: '+e.nota.replace(/</g,'&lt;')+'</div>';
+  }
+  $('adBody').innerHTML=b;
+}
+$('adClose').onclick=function(){ $('aprDet').classList.add('hide'); };
+$('aprDet').onclick=function(e){ if(e.target===$('aprDet')) $('aprDet').classList.add('hide'); };
+
+var aprTimer=null;
+function startAperturaWatch(){
+  checkApertura();
+  if(!aprTimer) aprTimer=setInterval(checkApertura,30000);
+  /* segnale di vita per il programma PC: se la pagina smette di rispondere, il blocco cade da solo */
+  setInterval(function(){ if(!$('apr').classList.contains('hide')) hostBlock(true); },5000);
+}
+document.addEventListener('visibilitychange',function(){ if(!document.hidden) checkApertura(); });
+window.addEventListener('focus',function(){ checkApertura(); });
+
+/* scelta della cassa per questo dispositivo, dentro ⚙ */
+function renderDevSet(){
+  var cur=getDevice();
+  if(isStaff && cur==='principale') cur='none';
+  Array.prototype.forEach.call(document.querySelectorAll('#vsDevSeg button'),function(b){
+    b.classList.toggle('on',b.dataset.v===cur);
+    if(b.dataset.v==='principale') b.classList.toggle('hide',isStaff);
+  });
+  $('vsDevDesc').textContent = cur==='none'
+    ? 'Nessun blocco su questo dispositivo (adatto al telefono del titolare).'
+    : 'Dalle 10:30 questo dispositivo chiede il conteggio della '+CASSE[cur].nome.toLowerCase()+
+      ' e non si usa finché non è fatto. Si salta solo con il PIN del titolare'+(pinData?'.':' — che non è ancora impostato.');
+}
+Array.prototype.forEach.call(document.querySelectorAll('#vsDevSeg button'),function(b){
+  b.onclick=function(){ setDevice(b.dataset.v); renderDevSet(); checkApertura(); };
+});
+
+/* ===================== mance POS =====================
+   Un documento per ogni mancia: due dispositivi che registrano insieme
+   non si sovrascrivono. La mancia sta già nel totale POS: nel calcolo
+   del contante atteso si toglie dal POS.                              */
+var SERVIZIO_FINE_ORA=4;      /* dopo mezzanotte, fino alle 4, vale per il giorno prima */
+function servizioDate(){ return new Date().getHours()<SERVIZIO_FINE_ORA ? shift(today(),-1) : today(); }
+function manceSum(list){
+  var t=0; list.forEach(function(m){ if(!m.void) t=r2(t+num(m.imp)); }); return t;
+}
+function manceUsate(){ return locked ? manceSaved : manceSum(mance); }
+function manceQuery(prefixDate,upTo){
+  var a='mancia_'+prefixDate+(upTo?'':'_');
+  return query(collection(fbDb,'kv'), orderBy('__name__'), startAt(a), endAt(upTo?('mancia_'+upTo+''):(a+'')), limit(upTo?3000:500));
+}
+function parseMance(snap){
+  var out=[];
+  snap.forEach(function(d){
+    try{ var o=JSON.parse(d.data().v); o.id=d.id; out.push(o); }catch(e){}
+  });
+  out.sort(function(a,b){ return (a.ts||0)-(b.ts||0); });
+  return out;
+}
+/* segue le mance del giorno aperto, per la quadratura della principale */
+function watchMance(){
+  if(!isFull()){ stopMance(); mance=[]; return; }
+  if(manceWatchDate===date && manceUnsub) return;
+  stopMance(); mance=[]; manceWatchDate=date;
+  try{
+    manceUnsub=onSnapshot(manceQuery(date), function(snap){
+      mance=parseMance(snap); recalc();
+      if(!$('mancia').classList.contains('hide')) renderManList();
+    }, function(){});
+  }catch(e){}
+}
+function stopMance(){ if(manceUnsub){ manceUnsub(); manceUnsub=null; } manceWatchDate=null; }
+
+var manList=[], manDay=null;
+async function openMancia(){
+  manDay=servizioDate();
+  var ieri = manDay!==today();
+  $('manSub').textContent = ieri ? 'servizio di ieri ('+fmtD(manDay)+')' : 'servizio di oggi · '+fmtD(manDay);
+  $('manIn').value=''; $('manOk').disabled=true; $('manMsg').textContent=''; $('manMsg').className='';
+  $('manList').innerHTML='';
+  $('mancia').classList.remove('hide');
+  setTimeout(function(){ $('manIn').focus(); },60);
+  try{ manList=parseMance(await getDocs(manceQuery(manDay))); }catch(e){ manList=[]; }
+  renderManList();
+}
+function renderManList(){
+  var h='';
+  if(manDay===manceWatchDate) manList=mance;
+  if(!manList.length){ $('manList').innerHTML='<div class="hempty">Nessuna mancia registrata per questo servizio.</div>'; return; }
+  manList.forEach(function(m,i){
+    h+='<div class="manrow'+(m.void?' void':'')+'"><span class="mt">'+hhmm(m.ts)+'</span>'+
+       '<span class="mi">'+eur(num(m.imp))+'</span><span class="mw">'+whoName(m.by)+
+       (m.void?' · annullata':'')+'</span>'+
+       (m.void?'':'<button data-i="'+i+'">annulla</button>')+'</div>';
+  });
+  h+='<div class="mantot"><span>Totale del servizio</span><span>'+eur(manceSum(manList))+'</span></div>';
+  $('manList').innerHTML=h;
+  Array.prototype.forEach.call($('manList').querySelectorAll('button[data-i]'),function(b){
+    b.onclick=function(){ annullaMancia(manList[parseInt(b.dataset.i,10)]); };
+  });
+}
+function manMsg(t,err){ $('manMsg').textContent=t; $('manMsg').className=err?'err':''; }
+$('manIn').oninput=function(){ $('manOk').disabled = !(parseFloat($('manIn').value)>0); };
+$('manIn').onkeydown=function(e){ if(e.key==='Enter' && !$('manOk').disabled) $('manOk').click(); };
+$('manOk').onclick=async function(){
+  var imp=r2(parseFloat($('manIn').value));
+  if(!(imp>0)) return;
+  if(imp>200 && !confirm('Mancia di '+eur(imp)+': è corretto?')) return;
+  var me=fbAuth.currentUser?(fbAuth.currentUser.email||''):'';
+  var ts=Date.now(), id='mancia:'+manDay+':'+ts+'-'+Math.floor(Math.random()*900+100);
+  var m={imp:imp, ts:ts, by:me};
+  $('manOk').disabled=true;
+  var ok=await withTimeout(store.set(id,JSON.stringify(m)),4000,true);
+  if(ok===false){ manMsg('Registrazione non riuscita. Riprova.',true); $('manOk').disabled=false; return; }
+  m.id=docId(id);
+  if(manDay!==manceWatchDate){ manList.push(m); manList.sort(function(a,b){ return a.ts-b.ts; }); }
+  else if(!mance.some(function(x){ return x.id===m.id; })){ mance.push(m); mance.sort(function(a,b){ return a.ts-b.ts; }); recalc(); }
+  $('manIn').value=''; manMsg('Registrata: '+eur(imp));
+  renderManList();
+  setTimeout(function(){ if($('manMsg').textContent.indexOf('Registrata')===0) manMsg(''); },2500);
+};
+async function annullaMancia(m){
+  if(!m || m.void) return;
+  if(!confirm('Annullare la mancia di '+eur(num(m.imp))+' delle '+hhmm(m.ts)+'?')) return;
+  if(!(await requirePin('Annulla mancia','Serve il PIN del titolare'))) return;
+  var me=fbAuth.currentUser?(fbAuth.currentUser.email||''):'';
+  var n={imp:m.imp, ts:m.ts, by:m.by, 'void':true, voidBy:me, voidTs:Date.now()};
+  var ok=await withTimeout(store.set(m.id,JSON.stringify(n)),4000,true);
+  if(ok===false){ manMsg('Annullamento non riuscito.',true); return; }
+  m['void']=true; m.voidBy=me;
+  if(manDay===manceWatchDate) recalc();
+  renderManList();
+}
+$('manBtn').onclick=openMancia;
+$('manClose').onclick=function(){ $('mancia').classList.add('hide'); };
+$('mancia').onclick=function(e){ if(e.target===$('mancia')) $('mancia').classList.add('hide'); };
+
+/* ============ storico mance (con PIN) ============ */
+var manArcCache=null, manArcAt=0;
+async function openManArc(){
+  if(!(await requirePin())) return;
+  $('maCount').textContent='';
+  $('maBody').innerHTML='<div class="hempty">Caricamento…</div>';
+  $('manArc').classList.remove('hide');
+  if(!manArcCache || Date.now()-manArcAt>2*60*1000){
+    try{
+      manArcCache=parseMance(await getDocs(manceQuery(shift(today(),-366),shift(today(),1))));
+      manArcAt=Date.now();
+    }catch(e){ manArcCache=manArcCache||[]; }
+  }
+  renderManArc();
+}
+function renderManArc(){
+  var list=manArcCache||[], months={}, ann=0, n=0;
+  list.forEach(function(m){
+    var mm=String(m.id).match(/^mancia_(\d{4}-\d{2})-(\d{2})_/);
+    if(!mm) return;
+    var k=mm[1], d=mm[1]+'-'+mm[2], imp=num(m.imp);
+    var o=months[k]||(months[k]={tot:0,n:0,days:{}});
+    var dd=o.days[d]||(o.days[d]={tot:0,n:0,items:[]});
+    dd.items.push(m);
+    if(m['void']){ ann++; return; }
+    o.tot=r2(o.tot+imp); o.n++; n++;
+    dd.tot=r2(dd.tot+imp); dd.n++;
+  });
+  var keys=Object.keys(months).sort().reverse();
+  $('maCount').textContent = n ? n+(n===1?' mancia registrata':' mance registrate')+
+    (ann?' · '+ann+' annullat'+(ann===1?'a':'e'):'') : 'nessuna mancia registrata';
+  if(!keys.length){ $('maBody').innerHTML='<div class="hempty">Nessuna mancia registrata finora.</div>'; return; }
+  var h='';
+  keys.forEach(function(k){
+    var o=months[k], p=k.split('-').map(Number);
+    var nome=new Date(p[0],p[1]-1,1).toLocaleDateString('it-IT',{month:'long',year:'numeric'});
+    h+='<div class="mmonth"><button data-k="'+k+'"><span class="mn">'+nome+
+       '<small>'+o.n+(o.n===1?' mancia':' mance')+(o.n?' · media '+eur(r2(o.tot/o.n)):'')+'</small></span>'+
+       '<span class="mv">'+eur(o.tot)+'</span></button><div class="mdays hide" id="md_'+k+'">';
+    Object.keys(o.days).sort().reverse().forEach(function(d){
+      var dd=o.days[d];
+      h+='<div class="mday"><span>'+fmtD(d)+'</span><b>'+eur(dd.tot)+'</b></div>';
+      dd.items.sort(function(a,b){ return (a.ts||0)-(b.ts||0); }).forEach(function(m){
+        /* se l'ora cade dopo mezzanotte, la data reale è quella del giorno dopo */
+        var real=new Date(m.ts), rd=real.getFullYear()+'-'+String(real.getMonth()+1).padStart(2,'0')+'-'+String(real.getDate()).padStart(2,'0');
+        var dopo = rd!==d ? '<i> '+real.toLocaleDateString('it-IT',{day:'numeric',month:'short'})+'</i>' : '';
+        h+='<div class="mit'+(m['void']?' void':'')+'"><span class="mt">'+hhmm(m.ts)+dopo+'</span>'+
+           '<span class="mi">'+eur(num(m.imp))+'</span><span class="mw">'+whoName(m.by)+
+           (m['void']?' · annullata'+(m.voidBy?' da '+whoName(m.voidBy):''):'')+'</span></div>';
+      });
+    });
+    h+='</div></div>';
+  });
+  $('maBody').innerHTML=h;
+  Array.prototype.forEach.call($('maBody').querySelectorAll('button[data-k]'),function(b){
+    b.onclick=function(){ $('md_'+b.dataset.k).classList.toggle('hide'); };
+  });
+}
+$('manArcBtn').onclick=openManArc;
+$('maClose').onclick=function(){ $('manArc').classList.add('hide'); };
+$('manArc').onclick=function(e){ if(e.target===$('manArc')) $('manArc').classList.add('hide'); };
+
 /* ===================== avvio ===================== */
 loadPrefs(); applyView();      /* prima del login: vale anche per la schermata di accesso */
 var booted=false;
@@ -2490,6 +3111,7 @@ onAuthStateChanged(fbAuth, async function(user){
     stopLive();
     pinUntil=0;
     booted=false;
+    hideApr(); stopMance();
     return;
   }
   $('gate').style.display='none';
@@ -2517,6 +3139,7 @@ onAuthStateChanged(fbAuth, async function(user){
   await load();
   renderDone();
   startLive();
+  startAperturaWatch();
 });
 })();
 
