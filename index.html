@@ -413,6 +413,11 @@ html.big .verd .big{font-size:1.5rem;}
 #aprDet,#mancia,#manArc{position:fixed;inset:0;z-index:92;background:rgba(31,29,24,.5);
   display:flex;align-items:center;justify-content:center;padding:16px;}
 body.aprlock{overflow:hidden;}
+/* il check del giorno salvato (body.locked) blocca i campi della pagina, non quelli delle finestre sopra */
+.locked #apr input,.locked #apr textarea,.locked #apr .dstep,
+.locked #mancia input,.locked #mancia textarea,.locked #manArc input,
+.locked #pinBox input,.locked #viewSet input,.locked #persone input,.locked #persone textarea
+{pointer-events:auto;opacity:1;}
 
 /* ============ mance POS ============ */
 .manbtn{border:1px solid var(--rule);background:var(--card);color:var(--wine);font-size:.78rem;
