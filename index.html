@@ -413,6 +413,8 @@ html.big .verd .big{font-size:1.5rem;}
 #aprDet,#mancia,#manArc{position:fixed;inset:0;z-index:92;background:rgba(31,29,24,.5);
   display:flex;align-items:center;justify-content:center;padding:16px;}
 body.aprlock{overflow:hidden;}
+.fondowarn{background:var(--amber-bg);color:var(--amber);border-radius:11px;padding:11px 13px;
+  font-size:.84rem;font-weight:700;line-height:1.45;margin:0 0 12px;}
 /* il check del giorno salvato (body.locked) blocca i campi della pagina, non quelli delle finestre sopra */
 .locked #apr input,.locked #apr textarea,.locked #apr .dstep,
 .locked #mancia input,.locked #mancia textarea,.locked #manArc input,
@@ -751,6 +753,8 @@ body.aprlock{overflow:hidden;}
       <div class="tot"><span>Totale in cassa</span><span class="v" id="gTot">€ 0,00</span></div>
     </div>
 
+    <div class="fondowarn hide" id="fondoWarn"></div>
+
     <div class="card hide" id="cPromemoria">
       <div class="chead"><h2>Fondo lasciato l'ultima volta</h2><span class="hint" id="pDate"></span></div>
       <div class="taglist" id="pList"></div>
@@ -959,7 +963,7 @@ var INTEG = [20,10,5,2,1,0.5,0.2,0.1,0.05];  // tagli ammessi per integrare il f
 /* ===================== stato ===================== */
 var cassa='principale', turno='pranzo', date=today();
 var qty={}, uscite=[], soglia=5, locked=false, hist=[];
-var lastFondo=null, lastFondoBar=null, refPranzo=null;
+var lastFondo=null, lastFondoBar=null, refPranzo=null, fondoErr=false, fondoRetryT=null;
 var targetOverride=null, targetOverrideB=null;
 var barCheck=null, savedBy='', prefillLabel='', uscitePranzo=0;
 /* bozze non salvate, tenute in memoria mentre si naviga tra casse
@@ -993,6 +997,20 @@ var store={
     try{ await deleteDoc(doc(fbDb,'kv',docId(k))); }catch(e){}
   }
 };
+
+/* Legge un documento distinguendo "non esiste" da "non sono riuscito a leggerlo":
+   un errore di rete non deve diventare, in silenzio, "nessun fondo". */
+async function readDocSafe(k,tries,gap){
+  for(var i=0;i<tries;i++){
+    try{ var d=await getDoc(doc(fbDb,'kv',docId(k))); return {ok:true, v:d.exists()? d.data().v : null}; }
+    catch(e){ if(i<tries-1) await new Promise(function(r){ setTimeout(r,gap); }); }
+  }
+  return {ok:false, v:null};
+}
+function parseFondo(raw){
+  if(!raw) return null;
+  try{ var o=JSON.parse(raw); return (o && o.qty) ? o : null; }catch(e){ return null; }
+}
 
 /* ===================== utility ===================== */
 function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
@@ -1778,12 +1796,14 @@ async function load(){
   $('fNota').value=''; $('fCorr').value=''; $('fPos').value=''; $('fAltri').value='';
 
   /* ultimo fondo lasciato in ciascuna cassa */
-  lastFondo=null; lastFondoBar=null;
-  var lf=await store.get('fondo:'+cassa);
-  if(lf){ try{ var o=JSON.parse(lf); if(o && o.qty) lastFondo=o; }catch(e){} }
+  lastFondo=null; lastFondoBar=null; fondoErr=false;
+  var lf=await readDocSafe('fondo:'+cassa,1,0);
+  if(!lf.ok) fondoErr=true;
+  lastFondo=parseFondo(lf.v);
   if(full){
-    var lb=await store.get('fondo:bar');
-    if(lb){ try{ var ob=JSON.parse(lb); if(ob && ob.qty) lastFondoBar=ob; }catch(e){} }
+    var lb=await readDocSafe('fondo:bar',1,0);
+    if(!lb.ok) fondoErr=true;
+    lastFondoBar=parseFondo(lb.v);
   }
 
   /* conteggio del bar dello stesso giorno e turno */
@@ -1862,12 +1882,50 @@ async function load(){
   } else { setLocked(false); applyPrefill(); }
 
   buildGrid(); renderPrefill(); renderUscite(); renderPromemoria(); renderDone(); recalc();
+  renderFondoWarn(); if(fondoErr) scheduleFondoRetry();
   if(locked) showShare(); else hideShare();
   gStep = locked ? 99 : 0;
   renderGuided();
   if(liveHist) watchCurrent();
   watchMance();
 }
+
+/* ===================== fondo di ieri sera: avviso e nuovi tentativi ===================== */
+function renderFondoWarn(){
+  var b=$('fondoWarn'), C=CASSE[cassa], msg='';
+  if(!locked && (C.full || turno==='pranzo')){
+    if(fondoErr){
+      msg='Non riesco a leggere il fondo lasciato ieri sera (connessione assente). '+
+          'I valori che vedi sono quelli standard: riprovo da solo, non salvare finché questo avviso non sparisce.';
+    } else if(!lastFondo || !lastFondo.total){
+      msg='Nessun fondo registrato dalla sera prima: l\'app usa quello standard ('+eur(C.max)+'). Controlla che sia giusto.';
+    } else if(C.full && turno==='pranzo' && !(lastFondoBar && lastFondoBar.total)){
+      msg='Nessun fondo del bar registrato dalla sera prima: l\'app usa quello standard ('+eur(CASSE.bar.max)+'). Controlla che sia giusto.';
+    }
+  }
+  b.textContent=msg; b.classList.toggle('hide',!msg);
+}
+function formVergine(){
+  return !locked && sumQty(qty)===0 && $('fCorr').value==='' && $('fPos').value==='' &&
+         $('fAltri').value==='' && uscite.length===0 && $('fNota').value==='';
+}
+function scheduleFondoRetry(){
+  clearTimeout(fondoRetryT);
+  fondoRetryT=setTimeout(async function(){
+    if(!fondoErr) return;
+    if(formVergine()){ load(); return; }          /* ricarica da capo: nessun dato da perdere */
+    /* si sta già compilando: si aggiorna solo il fondo, senza toccare il resto */
+    var C=CASSE[cassa];
+    var a=await readDocSafe('fondo:'+cassa,1,0), bb=C.full ? await readDocSafe('fondo:bar',1,0) : {ok:true,v:null};
+    if(!a.ok || !bb.ok){ scheduleFondoRetry(); return; }
+    var oldP=(lastFondo&&lastFondo.total)?lastFondo.total:C.max, oldB=(lastFondoBar&&lastFondoBar.total)?lastFondoBar.total:CASSE.bar.max;
+    lastFondo=parseFondo(a.v); lastFondoBar=parseFondo(bb.v); fondoErr=false;
+    if(lastFondo && lastFondo.total && num($('fFondo').value)===oldP) $('fFondo').value=lastFondo.total;
+    if(C.full && lastFondoBar && lastFondoBar.total && num($('fFondoBar').value)===oldB) $('fFondoBar').value=lastFondoBar.total;
+    renderPromemoria(); renderFondoWarn(); recalc();
+  },5000);
+}
+window.addEventListener('online',function(){ if(fondoErr) scheduleFondoRetry(); });
 
 /* ===================== salvataggio ===================== */
 var TRANK={sera:0,pranzo:1,apertura:2};     /* dentro lo stesso giorno: dal più recente */
@@ -2678,7 +2736,7 @@ function hhmm(ts){ return new Date(ts).toLocaleTimeString('it-IT',{hour:'2-digit
    schermata a tutto campo blocca l'app finché il contante non viene
    riconteggiato. Il blocco si toglie solo con il PIN del titolare.   */
 var APERTURA_MIN=10*60+30;      /* le 10:30, in minuti dalla mezzanotte */
-var aprQty={}, aprStep=1, aprCassa=null, aprDay=null, aprRef=null, aprChecking=false, aprSaving=false;
+var aprQty={}, aprStep=1, aprCassa=null, aprDay=null, aprRef=null, aprRefErr=false, aprChecking=false, aprSaving=false;
 
 function getDevice(){
   try{ var v=localStorage.getItem('quadra:device'); return (v==='principale'||v==='bar')?v:'none'; }
@@ -2723,8 +2781,9 @@ async function checkApertura(){
 }
 async function showApr(c,d){
   aprCassa=c; aprDay=d; aprQty={}; aprStep=1; aprRef=null;
-  var raw=await store.get('fondo:'+c);
-  if(raw){ try{ var o=JSON.parse(raw); if(o && o.qty) aprRef=o; }catch(e){} }
+  var rf=await readDocSafe('fondo:'+c,1,0);
+  aprRefErr=!rf.ok; aprRef=parseFondo(rf.v);
+  if(aprRefErr) aprRetryRef(c,d);
   $('aprTitle').textContent='Conteggio delle 10:30 · '+CASSE[c].nome;
   $('aprSub').textContent=fmtD(d)+' · serve per continuare a usare l\'app';
   $('aprNota').value=''; $('aprErr').textContent='';
@@ -2816,7 +2875,9 @@ function renderApr(){
   var r=aprCompute(), h='';
   if(r.ref===null){
     h+='<div class="row"><span class="k">Contato ora</span><span class="v">'+eur(r.tot)+'</span></div>';
-    h+='<div class="tip" style="margin-top:10px">Nessun fondo registrato ieri sera: questo conteggio resta come riferimento, senza confronto.</div>';
+    h+= aprRefErr
+      ? '<div class="aprbig">Non riesco a leggere il fondo di ieri sera (connessione assente): il confronto non è possibile adesso. Puoi salvare lo stesso, il conteggio resta registrato.</div>'
+      : '<div class="tip" style="margin-top:10px">Nessun fondo registrato ieri sera: questo conteggio resta come riferimento, senza confronto.</div>';
   } else {
     var ok=Math.abs(r.diff)<0.005;
     h+='<div class="row"><span class="k">Lasciato la sera prima<small>fondo del '+fmtD(r.refDate)+'</small></span><span class="v">'+eur(r.ref)+'</span></div>';
@@ -2841,8 +2902,10 @@ function renderApr(){
 }
 $('aprNota').oninput=function(){ if(aprStep===2) renderApr(); };
 $('aprBack').onclick=function(){ aprStep=1; $('aprErr').textContent=''; renderApr(); };
-$('aprNext').onclick=function(){
-  if(aprStep===1){ if(sumQty(aprQty)<=0) return; aprStep=2; $('aprErr').textContent=''; renderApr(); window.scrollTo(0,0); }
+$('aprNext').onclick=async function(){
+  if(aprStep===1){ if(sumQty(aprQty)<=0) return;
+    if(aprRefErr){ var rr=await readDocSafe('fondo:'+aprCassa,1,0); if(rr.ok){ aprRefErr=false; aprRef=parseFondo(rr.v); } }
+    aprStep=2; $('aprErr').textContent=''; renderApr(); window.scrollTo(0,0); }
   else aprSave(false);
 };
 $('aprPin').onclick=function(){ aprSave(true); };
@@ -2918,6 +2981,13 @@ $('adClose').onclick=function(){ $('aprDet').classList.add('hide'); };
 $('aprDet').onclick=function(e){ if(e.target===$('aprDet')) $('aprDet').classList.add('hide'); };
 
 var aprTimer=null;
+function aprRetryRef(c,d){
+  setTimeout(async function(){
+    if(!aprRefErr || aprCassa!==c || aprDay!==d) return;
+    var r=await readDocSafe('fondo:'+c,1,0);
+    if(r.ok){ aprRefErr=false; aprRef=parseFondo(r.v); renderApr(); } else aprRetryRef(c,d);
+  },4000);
+}
 function startAperturaWatch(){
   checkApertura();
   if(!aprTimer) aprTimer=setInterval(checkApertura,30000);
