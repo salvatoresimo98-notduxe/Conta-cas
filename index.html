@@ -1012,6 +1012,35 @@ function parseFondo(raw){
   try{ var o=JSON.parse(raw); return (o && o.qty) ? o : null; }catch(e){ return null; }
 }
 
+/* Il fondo giusto è quello dell'ultima chiusura serale salvata. Il documento
+   fondo:<cassa> ne è solo una copia: se è rimasto indietro (salvataggio
+   interrotto, rete assente) si ricostruisce dai check serali più recenti. */
+async function readFondo(c){
+  var r=await readDocSafe('fondo:'+c,1,0);
+  var f=parseFondo(r.v);
+  var srcs = c==='bar'
+    ? [{c:'bar',k:'keep',t:'keepTot'},{c:'principale',k:'keepB',t:'keepTotB'}]
+    : [{c:'principale',k:'keep',t:'keepTot'}];
+  var d=today(); if(date>d) d=date;
+  for(var i=0;i<14;i++){
+    if(f && f.date && d<=f.date) break;
+    var got=await Promise.all(srcs.map(function(x){ return readDocSafe(key(x.c,d,'sera'),1,0); }));
+    var best=null;
+    got.forEach(function(g,n){
+      if(!g.v) return;
+      try{
+        var e=JSON.parse(g.v), keep=e[srcs[n].k], tot=e[srcs[n].t];
+        if(!keep || !(tot>0) || (best && (e.ts||0)<best.ts)) return;
+        var q={}; ALL.forEach(function(v){ if(keep[v]>0) q[v]=keep[v]; });
+        best={qty:q,total:tot,date:d,ts:e.ts||0};
+      }catch(err){}
+    });
+    if(best) return {ok:true, v:{qty:best.qty,total:best.total,date:best.date}};
+    d=shift(d,-1);
+  }
+  return {ok:r.ok, v:f};
+}
+
 /* ===================== utility ===================== */
 function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function shift(s,n){var p=s.split('-').map(Number);var t=new Date(p[0],p[1]-1,p[2]);t.setDate(t.getDate()+n);
@@ -1764,15 +1793,20 @@ $('unlock').onclick=function(){
 function draftKey(c,d,t){ return c+'|'+d+'|'+t; }
 function clone(o){ try{ return JSON.parse(JSON.stringify(o)); }catch(e){ return o; } }
 
+/* fotografia di conteggio e fondi così come li ha messi l'app */
+var formSnap='';
+function contaSnap(){
+  return JSON.stringify([ALL.map(function(v){ return qty[v]||0; }), $('fFondo').value, $('fFondoBar').value]);
+}
 function stashDraft(){
   if(!curKey || locked) return;          /* un check salvato non è una bozza */
   var st={
     qty:clone(qty), uscite:clone(uscite), integ:clone(integ),
     corr:$('fCorr').value, pos:$('fPos').value, altri:$('fAltri').value,
     fondoP:$('fFondo').value, fondoB:$('fFondoBar').value, nota:$('fNota').value,
-    target:targetOverride, targetB:targetOverrideB, prefill:prefillLabel
+    target:targetOverride, targetB:targetOverrideB, prefill:prefillLabel, snap:formSnap
   };
-  var haQualcosa = sumQty(qty)>0 || st.corr!=='' || st.pos!=='' || st.altri!=='' ||
+  var haQualcosa = contaSnap()!==formSnap || st.corr!=='' || st.pos!=='' || st.altri!=='' ||
                    uscite.length>0 || st.nota!=='';
   if(haQualcosa) drafts[curKey]=st; else delete drafts[curKey];
 }
@@ -1782,7 +1816,7 @@ function restoreDraft(st){
   integ=st.integ||{ principale:{src:'riserva',qty:{}}, bar:{src:'altra',qty:{}} };
   $('fCorr').value=st.corr; $('fPos').value=st.pos; $('fAltri').value=st.altri;
   $('fFondo').value=st.fondoP; $('fFondoBar').value=st.fondoB; $('fNota').value=st.nota;
-  targetOverride=st.target; targetOverrideB=st.targetB; prefillLabel=st.prefill||'';
+  targetOverride=st.target; targetOverrideB=st.targetB; prefillLabel=st.prefill||''; formSnap=st.snap||'';
 }
 
 /* ===================== caricamento ===================== */
@@ -1797,13 +1831,13 @@ async function load(){
 
   /* ultimo fondo lasciato in ciascuna cassa */
   lastFondo=null; lastFondoBar=null; fondoErr=false;
-  var lf=await readDocSafe('fondo:'+cassa,1,0);
+  var lf=await readFondo(cassa);
   if(!lf.ok) fondoErr=true;
-  lastFondo=parseFondo(lf.v);
+  lastFondo=lf.v;
   if(full){
-    var lb=await readDocSafe('fondo:bar',1,0);
+    var lb=await readFondo('bar');
     if(!lb.ok) fondoErr=true;
-    lastFondoBar=parseFondo(lb.v);
+    lastFondoBar=lb.v;
   }
 
   /* conteggio del bar dello stesso giorno e turno */
@@ -1879,7 +1913,7 @@ async function load(){
     setLocked(false);
     restoreDraft(drafts[curKey]);
     $('msg').textContent='Bozza ripresa — non ancora salvata.';
-  } else { setLocked(false); applyPrefill(); }
+  } else { setLocked(false); applyPrefill(); formSnap=contaSnap(); }
 
   buildGrid(); renderPrefill(); renderUscite(); renderPromemoria(); renderDone(); recalc();
   renderFondoWarn(); if(fondoErr) scheduleFondoRetry();
@@ -1916,10 +1950,10 @@ function scheduleFondoRetry(){
     if(formVergine()){ load(); return; }          /* ricarica da capo: nessun dato da perdere */
     /* si sta già compilando: si aggiorna solo il fondo, senza toccare il resto */
     var C=CASSE[cassa];
-    var a=await readDocSafe('fondo:'+cassa,1,0), bb=C.full ? await readDocSafe('fondo:bar',1,0) : {ok:true,v:null};
+    var a=await readFondo(cassa), bb=C.full ? await readFondo('bar') : {ok:true,v:null};
     if(!a.ok || !bb.ok){ scheduleFondoRetry(); return; }
     var oldP=(lastFondo&&lastFondo.total)?lastFondo.total:C.max, oldB=(lastFondoBar&&lastFondoBar.total)?lastFondoBar.total:CASSE.bar.max;
-    lastFondo=parseFondo(a.v); lastFondoBar=parseFondo(bb.v); fondoErr=false;
+    lastFondo=a.v; lastFondoBar=bb.v; fondoErr=false;
     if(lastFondo && lastFondo.total && num($('fFondo').value)===oldP) $('fFondo').value=lastFondo.total;
     if(C.full && lastFondoBar && lastFondoBar.total && num($('fFondoBar').value)===oldB) $('fFondoBar').value=lastFondoBar.total;
     renderPromemoria(); renderFondoWarn(); recalc();
@@ -1957,39 +1991,55 @@ async function doSave(){
     }
   }
 
-  var ok=await store.set(key(cassa,date,turno),JSON.stringify(p));
-  if(!ok){ $('msg').textContent='Salvataggio non riuscito.'; return; }
-  savedBy=me;
-
-  await addHist({c:cassa,d:date,t:turno,diff:calc.full?calc.diff:null,
-             contato:calc.full?calc.contato:calc.contatoP, by:me});
+  /* Le scritture partono tutte insieme: se la rete è lenta o l'app viene chiusa,
+     il fondo non resta indietro in attesa che il server confermi il check. */
+  var sc=cassa, sd=date, st=turno, sk=curKey;
+  $('save').disabled=true;
+  var wCheck=store.set(key(sc,sd,st),JSON.stringify(p));
+  var wFondo=[];
 
   /* chiusura serale della sola cassa bar */
-  if(!calc.full && turno==='sera' && chiusura.keepTot>0 && (!lastFondo || date>=lastFondo.date)){
+  if(!calc.full && st==='sera' && chiusura.keepTot>0 && (!lastFondo || sd>=lastFondo.date)){
     var kb0={}; ALL.forEach(function(v){ if(chiusura.keep[v]>0) kb0[v]=chiusura.keep[v]; });
-    lastFondo={qty:kb0,total:chiusura.keepTot,date:date};
-    await store.set('fondo:bar',JSON.stringify(lastFondo));
+    lastFondo={qty:kb0,total:chiusura.keepTot,date:sd};
+    wFondo.push(store.set('fondo:bar',JSON.stringify(lastFondo)));
   }
 
   /* la chiusura serale della principale fissa il fondo di entrambe le casse */
-  if(calc.full && turno==='sera'){
-    if(chiusura.keepTot>0 && (!lastFondo || date>=lastFondo.date)){
+  if(calc.full && st==='sera'){
+    if(chiusura.keepTot>0 && (!lastFondo || sd>=lastFondo.date)){
       var k={}; ALL.forEach(function(v){ if(chiusura.keep[v]>0) k[v]=chiusura.keep[v]; });
-      lastFondo={qty:k,total:chiusura.keepTot,date:date};
-      await store.set('fondo:principale',JSON.stringify(lastFondo));
+      lastFondo={qty:k,total:chiusura.keepTot,date:sd};
+      wFondo.push(store.set('fondo:principale',JSON.stringify(lastFondo)));
     }
-    if(chiusuraB.keepTot>0 && (!lastFondoBar || date>=lastFondoBar.date)){
+    if(chiusuraB.keepTot>0 && (!lastFondoBar || sd>=lastFondoBar.date)){
       var kb={}; ALL.forEach(function(v){ if(chiusuraB.keep[v]>0) kb[v]=chiusuraB.keep[v]; });
-      lastFondoBar={qty:kb,total:chiusuraB.keepTot,date:date};
-      await store.set('fondo:bar',JSON.stringify(lastFondoBar));
+      lastFondoBar={qty:kb,total:chiusuraB.keepTot,date:sd};
+      wFondo.push(store.set('fondo:bar',JSON.stringify(lastFondoBar)));
     }
   }
 
+  var wHist=addHist({c:sc,d:sd,t:st,diff:calc.full?calc.diff:null,
+             contato:calc.full?calc.contato:calc.contatoP, by:me});
+
+  var esito=await withTimeout(Promise.all([wCheck, Promise.all(wFondo)]),5000,null);
+  if(esito && !esito[0]){
+    hist=hist.filter(function(h){ return !(h.c===sc&&h.d===sd&&h.t===st); });
+    store.set('hist',JSON.stringify(hist)); renderHist();
+    $('msg').textContent='Salvataggio non riuscito.'; $('save').disabled=false; return;
+  }
+  var fondoKo = !!esito && esito[1].indexOf(false)>=0;
+  await withTimeout(wHist,2000,null);
+  savedBy=me;
+  delete drafts[sk];
+  if(curKey!==sk){ kvCacheAt=0; renderDone(); renderHist(); return; }
   delete drafts[curKey];
   kvCacheAt=0;                       /* archivi da ricaricare alla prossima apertura */
   manceSaved = calc.full ? (calc.mance||0) : 0;   /* il check salvato tiene le mance di quel momento */
   setLocked(true); renderPrefill(); renderDone();
-  $('msg').textContent='Check salvato.'; showShare(); renderHist();
+  $('msg').textContent = fondoKo ? 'Check salvato, ma il fondo non si è registrato: riapri l\'app e controlla.'
+    : esito ? 'Check salvato.' : 'Check salvato su questo dispositivo: si sincronizza appena torna la connessione.';
+  showShare(); renderHist();
   gStep=99; renderGuided();
 };
 
@@ -2781,8 +2831,8 @@ async function checkApertura(){
 }
 async function showApr(c,d){
   aprCassa=c; aprDay=d; aprQty={}; aprStep=1; aprRef=null;
-  var rf=await readDocSafe('fondo:'+c,1,0);
-  aprRefErr=!rf.ok; aprRef=parseFondo(rf.v);
+  var rf=await readFondo(c);
+  aprRefErr=!rf.ok; aprRef=rf.v;
   if(aprRefErr) aprRetryRef(c,d);
   $('aprTitle').textContent='Conteggio delle 10:30 · '+CASSE[c].nome;
   $('aprSub').textContent=fmtD(d)+' · serve per continuare a usare l\'app';
@@ -2904,7 +2954,7 @@ $('aprNota').oninput=function(){ if(aprStep===2) renderApr(); };
 $('aprBack').onclick=function(){ aprStep=1; $('aprErr').textContent=''; renderApr(); };
 $('aprNext').onclick=async function(){
   if(aprStep===1){ if(sumQty(aprQty)<=0) return;
-    if(aprRefErr){ var rr=await readDocSafe('fondo:'+aprCassa,1,0); if(rr.ok){ aprRefErr=false; aprRef=parseFondo(rr.v); } }
+    if(aprRefErr){ var rr=await readFondo(aprCassa); if(rr.ok){ aprRefErr=false; aprRef=rr.v; } }
     aprStep=2; $('aprErr').textContent=''; renderApr(); window.scrollTo(0,0); }
   else aprSave(false);
 };
@@ -2984,8 +3034,8 @@ var aprTimer=null;
 function aprRetryRef(c,d){
   setTimeout(async function(){
     if(!aprRefErr || aprCassa!==c || aprDay!==d) return;
-    var r=await readDocSafe('fondo:'+c,1,0);
-    if(r.ok){ aprRefErr=false; aprRef=parseFondo(r.v); renderApr(); } else aprRetryRef(c,d);
+    var r=await readFondo(c);
+    if(r.ok){ aprRefErr=false; aprRef=r.v; renderApr(); } else aprRetryRef(c,d);
   },4000);
 }
 function startAperturaWatch(){
