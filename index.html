@@ -502,7 +502,7 @@ body.aprlock{overflow:hidden;}
       </div>
       <div class="vsd">Caratteri e pulsanti più ampi, per il tablet al banco.</div>
       <div id="vsDev">
-        <div class="vsl" style="margin-top:18px">Blocco delle 10:30 su questo dispositivo</div>
+        <div class="vsl" style="margin-top:18px">Conteggi delle 10:30 e 17:45 su questo dispositivo</div>
         <div class="seg vsseg" id="vsDevSeg">
           <button data-v="principale">Principale</button>
           <button data-v="bar">Bar</button>
@@ -598,7 +598,8 @@ body.aprlock{overflow:hidden;}
         <button data-v="" class="on">Tutti</button>
         <button data-v="pranzo">Pranzo</button>
         <button data-v="sera">Sera</button>
-        <button data-v="apertura">Apertura</button>
+        <button data-v="apertura">10:30</button>
+        <button data-v="pomeriggio">17:45</button>
       </div>
     </div>
     <div class="gbody" id="arcBody"></div>
@@ -613,8 +614,7 @@ body.aprlock{overflow:hidden;}
     </div>
     <div class="gbody">
       <div id="aprStep1">
-        <p class="aprhint">Conta tutto il contante che c'è ora nel cassetto, taglio per taglio.
-          Il confronto con ieri sera lo fa l'app dopo.</p>
+        <p class="aprhint" id="aprHint">Conta tutto il contante che c'è ora nel cassetto, taglio per taglio.</p>
         <div id="aprGrid"></div>
         <div class="tot"><span>Totale contato</span><span class="v" id="aprTot">€ 0,00</span></div>
       </div>
@@ -915,7 +915,7 @@ body.aprlock{overflow:hidden;}
 <div class="foot">
   Soglia scostamento: € <input type="number" id="fSoglia" value="5" step="0.5">
   &nbsp;·&nbsp; <button id="wipe">Cancella tutti i dati</button>
-  <div id="appVer" style="margin-top:8px;font-weight:800">Quadra — versione v40</div>
+  <div id="appVer" style="margin-top:8px;font-weight:800">Quadra — versione v41</div>
 </div>
 </div>
 
@@ -1963,12 +1963,12 @@ function scheduleFondoRetry(){
 window.addEventListener('online',function(){ if(fondoErr) scheduleFondoRetry(); });
 
 /* ===================== salvataggio ===================== */
-var TRANK={sera:0,pranzo:1,apertura:2};     /* dentro lo stesso giorno: dal più recente */
+var TRANK={sera:0,pomeriggio:1,pranzo:2,apertura:3};     /* dentro lo stesso giorno: dal più recente */
 async function addHist(entry){
   hist=hist.filter(function(h){ return !(h.c===entry.c&&h.d===entry.d&&h.t===entry.t); });
   hist.push(entry);
   hist.sort(function(a,b){ return b.d.localeCompare(a.d) || ((TRANK[a.t]||0)-(TRANK[b.t]||0)); });
-  if(hist.length>300) hist=hist.slice(0,300);
+  if(hist.length>600) hist=hist.slice(0,600);
   await store.set('hist',JSON.stringify(hist));
 }
 async function doSave(){
@@ -2328,7 +2328,7 @@ function histRow(h, onPick, grouped){
   var d=document.createElement('span'); d.className='hdot '+h.c;
   var t=document.createElement('span'); t.className='htxt';
   var who = h.by ? String(h.by).split('@')[0] : '';
-  var turnoLbl = (h.t==='pranzo'?'Pranzo':h.t==='apertura'?'Apertura 10:30':'Sera');
+  var turnoLbl = (h.t==='pranzo'?'Pranzo':h.t==='apertura'?'Apertura 10:30':h.t==='pomeriggio'?'Controllo 17:45':'Sera');
   /* nell'archivio la data è già nell'intestazione del giorno */
   t.innerHTML = grouped
     ? CASSE[h.c].nome+' · '+turnoLbl + (who?'<small>'+who+'</small>':'')
@@ -2342,7 +2342,7 @@ function histRow(h, onPick, grouped){
   }
   b.appendChild(d); b.appendChild(t); b.appendChild(a);
   b.onclick=function(){
-    if(h.t==='apertura'){ if(onPick) onPick(); openAprDet(h); return; }
+    if(h.t==='apertura'||h.t==='pomeriggio'){ if(onPick) onPick(); openAprDet(h); return; }
     cassa=h.c; date=h.d; turno=h.t;
     if(onPick) onPick();
     load(); window.scrollTo({top:0,behavior:'smooth'});
@@ -2352,7 +2352,7 @@ function histRow(h, onPick, grouped){
 
 function renderHist(){
   var l=$('histList'), all=visibleHist();
-  var vis=all.filter(function(h){ return h.t!=='apertura'; });
+  var vis=all.filter(function(h){ return h.t!=='apertura' && h.t!=='pomeriggio'; });
   $('allBtn').classList.toggle('hide', all.length<=Math.min(4,vis.length));
   if(!vis.length){ l.innerHTML='<div class="hempty">Nessun check registrato.</div>'; return; }
   l.innerHTML='';
@@ -2686,8 +2686,14 @@ var GUIDE=[
     '<ul><li>Conta i tagli nel cassetto, senza guardare il fondo di ieri.</li>'+
     '<li>Premi <b>Verifica</b>: l\'app mostra differenza totale, tagli diversi e eventuali <b>50 / 100 rimasti</b>.</li>'+
     '<li>Se la differenza supera la soglia, o ci sono 50 / 100, scrivi una <b>nota</b> per salvare.</li></ul>'+
-    '<p>Se l\'app viene aperta dopo le 10:30, la schermata compare subito. Il conteggio resta nello <b>Storico</b> (filtro "Apertura") con chi e quando.</p>'+
-    '<div class="tip">Si salta solo con il <b>PIN del titolare</b>. Quale cassa vale su ogni dispositivo si sceglie da ⚙ → "Blocco delle 10:30".</div>'},
+    '<p>Se l\'app viene aperta dopo le 10:30, la schermata compare subito. Il conteggio resta nello <b>Storico</b> (filtro "10:30") con chi e quando.</p>'+
+    '<div class="tip">Si salta solo con il <b>PIN del titolare</b>. Quale cassa vale su ogni dispositivo si sceglie da ⚙ → "Conteggi delle 10:30 e 17:45".</div>'},
+ {t:'Il conteggio delle 17:45',
+  h:'<p>Prima del servizio serale, <b>dalle 17:45</b>, l\'app si blocca di nuovo e chiede di ricontare il cassetto. Serve a vedere se tra la <b>chiusura del pranzo</b> e l\'inizio della sera manca qualcosa.</p>'+
+    '<ul><li>Conta i tagli nel cassetto, poi premi <b>Verifica</b>.</li>'+
+    '<li>Se la differenza supera la soglia, scrivi una <b>nota</b> per salvare.</li>'+
+    '<li><b>Salva il check di pranzo prima delle 17:45</b>: se manca, il confronto è con il conteggio delle 10:30.</li></ul>'+
+    '<div class="tip">Lo trovi nello <b>Storico</b> (filtro "17:45"). Si salta solo con il <b>PIN del titolare</b>.</div>'},
 
  {t:'Mance pagate col POS',
   h:'<p>Quando un cliente lascia la mancia con il POS, premi <b>＋ Mancia POS</b> in alto e scrivi <b>solo l\'importo</b>: data, ora e chi la registra li mette l\'app. Può farlo anche chi lavora al bar.</p>'+
@@ -2787,6 +2793,8 @@ function hhmm(ts){ return new Date(ts).toLocaleTimeString('it-IT',{hour:'2-digit
    schermata a tutto campo blocca l'app finché il contante non viene
    riconteggiato. Il blocco si toglie solo con il PIN del titolare.   */
 var APERTURA_MIN=10*60+30;      /* le 10:30, in minuti dalla mezzanotte */
+var POMERIGGIO_MIN=17*60+45;    /* le 17:45: controllo prima del servizio serale */
+var aprKind='apertura';         /* quale conteggio è a schermo: 'apertura' o 'pomeriggio' */
 var aprQty={}, aprStep=1, aprCassa=null, aprDay=null, aprRef=null, aprRefErr=false, aprChecking=false, aprSaving=false;
 
 function getDevice(){
@@ -2800,11 +2808,36 @@ function deviceCassa(){
   if(isStaff && d==='principale') return null;   /* lo staff lavora solo sul bar */
   return d;
 }
-function aprDoneToday(c,d){
+function aprInHist(c,d,t){
   for(var i=0;i<hist.length;i++){
-    if(hist[i].c===c && hist[i].d===d && hist[i].t==='apertura') return true;
+    if(hist[i].c===c && hist[i].d===d && hist[i].t===t) return true;
   }
   return false;
+}
+/* legge il check direttamente: lo storico locale potrebbe essere in ritardo */
+async function aprDoc(c,d,t){
+  var raw=await store.get(key(c,d,t));
+  if(!raw) return null;
+  try{ return JSON.parse(raw); }catch(e){ return {}; }
+}
+var pomGiaContato='';          /* evita di rileggere ogni 30 secondi quando è già a posto */
+function minutiDi(ts){ var x=new Date(ts); return x.getHours()*60+x.getMinutes(); }
+/* dice quale conteggio manca adesso per questa cassa, oppure null */
+async function aprDue(c,d,mins){
+  if(mins<APERTURA_MIN) return null;
+  if(mins<POMERIGGIO_MIN){
+    if(aprInHist(c,d,'apertura')) return null;
+    return (await aprDoc(c,d,'apertura')) ? null : 'apertura';
+  }
+  /* dalle 17:45: se la serata è già chiusa non c'è niente da controllare */
+  if(pomGiaContato===c+d || aprInHist(c,d,'pomeriggio') || aprInHist(c,d,'sera')) return null;
+  if(await aprDoc(c,d,'pomeriggio')) return null;
+  if(await aprDoc(c,d,'sera')) return null;
+  if(await aprDoc(c,d,'pranzo')) return 'pomeriggio';
+  var ap=await aprDoc(c,d,'apertura');
+  if(!ap) return 'apertura';        /* niente pranzo e mai contato: vale il confronto con ieri sera */
+  if(ap.ts && minutiDi(ap.ts)>=POMERIGGIO_MIN){ pomGiaContato=c+d; return null; }   /* appena contato: non si richiede due volte */
+  return 'pomeriggio';
 }
 /* nel programma per PC il blocco porta la finestra in primo piano; nel browser non fa nulla */
 function hostBlock(v){ try{ if(window.quadraHost && window.quadraHost.block) window.quadraHost.block(!!v); }catch(e){} }
@@ -2817,26 +2850,57 @@ function hideApr(){
 async function checkApertura(){
   if(!fbAuth.currentUser || aprChecking || aprSaving) return;
   var c=deviceCassa();
-  var nowD=new Date();
-  if(!c || nowD.getHours()*60+nowD.getMinutes()<APERTURA_MIN){ hideApr(); return; }
+  var nowD=new Date(), mins=nowD.getHours()*60+nowD.getMinutes();
+  if(!c || mins<APERTURA_MIN){ hideApr(); return; }
   var d=today();
-  if(aprDoneToday(c,d)){ hideApr(); return; }
-  if(!$('apr').classList.contains('hide') && aprCassa===c && aprDay===d) return;  /* già mostrato */
+  var shown=!$('apr').classList.contains('hide') && aprCassa===c && aprDay===d;
+  if(shown){
+    if(aprInHist(c,d,aprKind) || (aprKind==='pomeriggio' && aprInHist(c,d,'sera'))){ hideApr(); return; }
+    if(aprKind==='pomeriggio' || mins<POMERIGGIO_MIN) return;   /* già mostrato */
+  }
   aprChecking=true;
   try{
-    /* conferma diretta: lo storico locale potrebbe essere in ritardo */
-    var raw=await store.get(key(c,d,'apertura'));
-    if(raw){ hideApr(); return; }
-    await showApr(c,d);
+    var kind=await aprDue(c,d,mins);
+    if(!kind){ hideApr(); return; }
+    if(shown && kind===aprKind) return;   /* non si cancella quello che si sta contando */
+    await showApr(c,d,kind);
   } finally { aprChecking=false; }
 }
-async function showApr(c,d){
-  aprCassa=c; aprDay=d; aprQty={}; aprStep=1; aprRef=null;
-  var rf=await readFondo(c);
+/* il contante con cui confrontare:
+   10:30 = fondo lasciato ieri sera; 17:45 = chiusura del pranzo,
+   in mancanza il conteggio delle 10:30, in mancanza il fondo di ieri */
+async function readRif(kind,c,d){
+  if(kind==='apertura'){
+    var f=await readFondo(c);
+    if(f.v) f.v.src='fondo';
+    return f;
+  }
+  var tt=['pranzo','apertura'];
+  for(var i=0;i<tt.length;i++){
+    var r=await readDocSafe(key(c,d,tt[i]),1,0);
+    if(!r.ok) return {ok:false, v:null};
+    if(!r.v) continue;
+    try{
+      var e=JSON.parse(r.v);
+      if(e.qty && !e.skipped) return {ok:true, v:{qty:e.qty, total:sumQty(e.qty), date:d, src:tt[i], ts:e.ts, by:e.by}};
+    }catch(x){}
+  }
+  var g=await readFondo(c);
+  if(g.v) g.v.src='fondo';
+  return g;
+}
+async function showApr(c,d,kind){
+  aprCassa=c; aprDay=d; aprKind=kind; aprQty={}; aprStep=1; aprRef=null;
+  var rf=await readRif(kind,c,d);
   aprRefErr=!rf.ok; aprRef=rf.v;
-  if(aprRefErr) aprRetryRef(c,d);
-  $('aprTitle').textContent='Conteggio delle 10:30 · '+CASSE[c].nome;
+  if(aprRefErr) aprRetryRef(c,d,kind);
+  var titolo = kind==='pomeriggio' ? 'Conteggio delle 17:45'
+             : (minutiDi(Date.now())>=POMERIGGIO_MIN ? 'Conteggio di apertura' : 'Conteggio delle 10:30');
+  $('aprTitle').textContent=titolo+' · '+CASSE[c].nome;
   $('aprSub').textContent=fmtD(d)+' · serve per continuare a usare l\'app';
+  $('aprHint').textContent='Conta tutto il contante che c\'è ora nel cassetto, taglio per taglio. '+
+    (kind==='pomeriggio' ? 'Il confronto con la chiusura del pranzo lo fa l\'app dopo.'
+                         : 'Il confronto con ieri sera lo fa l\'app dopo.');
   $('aprNota').value=''; $('aprErr').textContent='';
   buildAprGrid(); renderApr();
   $('apr').classList.remove('hide');
@@ -2883,25 +2947,43 @@ function buildAprGrid(){
   $('aprTot').textContent=eur(0);
 }
 
-/* confronto tra il conteggio e il fondo lasciato ieri sera */
+/* confronto tra il conteggio e il riferimento (ieri sera, pranzo o 10:30) */
 function aprCompute(){
   var tot=sumQty(aprQty);
-  var res={tot:tot, ref:null, refDate:null, diff:null, rows:[], big:[], needNote:false};
+  var res={tot:tot, ref:null, refDate:null, refSrc:null, refTs:null, refBy:null, diff:null, rows:[], big:[], needNote:false};
   if(aprRef){
-    res.ref=aprRef.total; res.refDate=aprRef.date;
+    res.ref=aprRef.total; res.refDate=aprRef.date; res.refSrc=aprRef.src||'fondo';
+    res.refTs=aprRef.ts||null; res.refBy=aprRef.by||null;
     res.diff=r2(tot-aprRef.total);
     ALL.forEach(function(v){
       var a=(aprRef.qty&&aprRef.qty[v])||0, b=aprQty[v]||0;
       if(a!==b) res.rows.push({v:v,att:a,cont:b});
     });
   }
-  BIG.forEach(function(v){ if((aprQty[v]||0)>0) res.big.push({v:v,q:aprQty[v]}); });
+  /* i 50/100 si controllano solo la mattina: nel pomeriggio possono essere incassi del pranzo */
+  if(aprKind==='apertura') BIG.forEach(function(v){ if((aprQty[v]||0)>0) res.big.push({v:v,q:aprQty[v]}); });
   res.needNote = res.big.length>0 || (res.diff!==null && Math.abs(res.diff)>soglia);
   return res;
 }
-function aprDiffTable(rows){
+function rifCol(src){ return src==='pranzo'?'Pranzo':src==='apertura'?'10:30':'Ieri sera'; }
+/* riga del riferimento, con la spiegazione di cosa si sta confrontando */
+function rifRow(kind,r){
+  var lab, sub;
+  if(r.refSrc==='pranzo'){
+    lab='Contato alla chiusura del pranzo';
+    sub=(r.refTs?'alle '+hhmm(r.refTs):'')+(r.refBy?' · '+whoName(r.refBy):'');
+  } else if(r.refSrc==='apertura'){
+    lab='Contato alle 10:30';
+    sub='il check di pranzo non è stato salvato';
+  } else {
+    lab='Lasciato la sera prima';
+    sub=(r.refDate?'fondo del '+fmtD(r.refDate):'')+(kind==='pomeriggio'?' · oggi mancano pranzo e conteggio delle 10:30':'');
+  }
+  return '<div class="row"><span class="k">'+lab+(sub?'<small>'+sub+'</small>':'')+'</span><span class="v">'+eur(r.ref)+'</span></div>';
+}
+function aprDiffTable(rows,src){
   if(!rows.length) return '';
-  var h='<div class="aprdiff"><div class="dh"><span>Taglio</span><span>Ieri sera</span><span>Ora</span></div>';
+  var h='<div class="aprdiff"><div class="dh"><span>Taglio</span><span>'+rifCol(src)+'</span><span>Ora</span></div>';
   rows.forEach(function(r){
     h+='<div class="dr"><span>'+dLab(r.v)+'</span><span>'+r.att+'</span><span>'+r.cont+'</span></div>';
   });
@@ -2927,15 +3009,15 @@ function renderApr(){
   if(r.ref===null){
     h+='<div class="row"><span class="k">Contato ora</span><span class="v">'+eur(r.tot)+'</span></div>';
     h+= aprRefErr
-      ? '<div class="aprbig">Non riesco a leggere il fondo di ieri sera (connessione assente): il confronto non è possibile adesso. Puoi salvare lo stesso, il conteggio resta registrato.</div>'
-      : '<div class="tip" style="margin-top:10px">Nessun fondo registrato ieri sera: questo conteggio resta come riferimento, senza confronto.</div>';
+      ? '<div class="aprbig">Non riesco a leggere il conteggio di riferimento (connessione assente): il confronto non è possibile adesso. Puoi salvare lo stesso, il conteggio resta registrato.</div>'
+      : '<div class="tip" style="margin-top:10px">Nessun conteggio di riferimento: questo resta registrato, senza confronto.</div>';
   } else {
     var ok=Math.abs(r.diff)<0.005;
-    h+='<div class="row"><span class="k">Lasciato la sera prima<small>fondo del '+fmtD(r.refDate)+'</small></span><span class="v">'+eur(r.ref)+'</span></div>';
+    h+=rifRow(aprKind,r);
     h+='<div class="row"><span class="k">Contato ora</span><span class="v">'+eur(r.tot)+'</span></div>';
     h+='<div class="row"><span class="k">Esito</span><span class="v '+(ok?'ok':'bad')+'">'+(ok?'✓ Quadra':(r.diff<0?'Mancano ':'Eccedenza ')+eur(Math.abs(r.diff)))+'</span></div>';
     if(r.rows.length){
-      h+='<div class="glab" style="margin-top:12px">Tagli diversi da ieri sera</div>'+aprDiffTable(r.rows);
+      h+='<div class="glab" style="margin-top:12px">Tagli diversi</div>'+aprDiffTable(r.rows,r.refSrc);
     }
   }
   if(r.big.length) h+='<div class="aprbig">'+aprBigTxt(r.big)+'</div>';
@@ -2955,7 +3037,8 @@ $('aprNota').oninput=function(){ if(aprStep===2) renderApr(); };
 $('aprBack').onclick=function(){ aprStep=1; $('aprErr').textContent=''; renderApr(); };
 $('aprNext').onclick=async function(){
   if(aprStep===1){ if(sumQty(aprQty)<=0) return;
-    if(aprRefErr){ var rr=await readFondo(aprCassa); if(rr.ok){ aprRefErr=false; aprRef=rr.v; } }
+    var rr=await withTimeout(readRif(aprKind,aprCassa,aprDay),4000,null);
+    if(rr && rr.ok){ aprRefErr=false; aprRef=rr.v; }
     aprStep=2; $('aprErr').textContent=''; renderApr(); window.scrollTo(0,0); }
   else aprSave(false);
 };
@@ -2963,7 +3046,7 @@ $('aprPin').onclick=function(){ aprSave(true); };
 
 async function aprSave(skipped){
   if(aprSaving || !aprCassa) return;
-  var c=aprCassa, d=aprDay, me=fbAuth.currentUser?(fbAuth.currentUser.email||''):'';
+  var c=aprCassa, d=aprDay, kind=aprKind, me=fbAuth.currentUser?(fbAuth.currentUser.email||''):'';
   var p, entry;
   if(skipped){
     await loadPin();
@@ -2976,19 +3059,19 @@ async function aprSave(skipped){
     pinUntil=0;      /* lo sblocco non deve lasciare aperti gli storici su questo dispositivo */
     if(!ok) return;
     p={skipped:true, by:me, ts:Date.now()};
-    entry={c:c,d:d,t:'apertura',diff:null,contato:null,by:me,skip:true};
+    entry={c:c,d:d,t:kind,diff:null,contato:null,by:me,skip:true};
   } else {
     var r=aprCompute();
     var nota=$('aprNota').value.trim();
     if(r.needNote && !nota) return;
-    p={qty:aprQty, contato:r.tot, ref:r.ref, refDate:r.refDate, diff:r.diff,
+    p={qty:aprQty, contato:r.tot, ref:r.ref, refDate:r.refDate, refSrc:r.refSrc, refTs:r.refTs, refBy:r.refBy, diff:r.diff,
        rows:r.rows, big:r.big, nota:nota, by:me, ts:Date.now()};
-    entry={c:c,d:d,t:'apertura',diff:r.diff,contato:r.tot,by:me};
+    entry={c:c,d:d,t:kind,diff:r.diff,contato:r.tot,by:me};
   }
   aprSaving=true; $('aprNext').disabled=true; $('aprErr').textContent='Salvataggio…';
   /* senza rete Firestore tiene la scrittura in locale e la invia dopo:
      non si resta bloccati ad aspettare la conferma del server */
-  var okW=await withTimeout(store.set(key(c,d,'apertura'),JSON.stringify(p)),4000,true);
+  var okW=await withTimeout(store.set(key(c,d,kind),JSON.stringify(p)),4000,true);
   if(okW===false){
     aprSaving=false; $('aprErr').textContent='Salvataggio non riuscito. Riprova.'; renderApr(); return;
   }
@@ -2996,15 +3079,16 @@ async function aprSave(skipped){
   kvCacheAt=0;
   aprSaving=false;
   hideApr(); renderHist(); renderDone();
+  checkApertura();
 }
 
 /* dettaglio di un'apertura, dallo storico */
 async function openAprDet(h){
-  $('adTitle').textContent='Apertura delle 10:30 · '+CASSE[h.c].nome;
+  $('adTitle').textContent=(h.t==='pomeriggio'?'Conteggio delle 17:45':'Apertura delle 10:30')+' · '+CASSE[h.c].nome;
   $('adSub').textContent=fmtD(h.d);
   $('adBody').innerHTML='<div class="hempty">Caricamento…</div>';
   $('aprDet').classList.remove('hide');
-  var raw=await store.get(key(h.c,h.d,'apertura')), e=null;
+  var raw=await store.get(key(h.c,h.d,h.t)), e=null;
   if(raw){ try{ e=JSON.parse(raw); }catch(x){} }
   if(!e){ $('adBody').innerHTML='<div class="hempty">Dettaglio non disponibile.</div>'; return; }
   var who=whoName(e.by), when=hhmm(e.ts), b='';
@@ -3015,14 +3099,14 @@ async function openAprDet(h){
     b+='<div class="row"><span class="k">Contato da</span><span class="v">'+(who||'—')+' · '+when+'</span></div>';
     if(e.ref!==null && e.ref!==undefined){
       var ok=Math.abs(e.diff)<0.005;
-      b+='<div class="row"><span class="k">Lasciato la sera prima'+(e.refDate?'<small>fondo del '+fmtD(e.refDate)+'</small>':'')+'</span><span class="v">'+eur(e.ref)+'</span></div>';
+      b+=rifRow(h.t,{ref:e.ref,refDate:e.refDate,refSrc:e.refSrc||'fondo',refTs:e.refTs,refBy:e.refBy});
       b+='<div class="row"><span class="k">Contato</span><span class="v">'+eur(e.contato)+'</span></div>';
       b+='<div class="row"><span class="k">Esito</span><span class="v '+(ok?'ok':'bad')+'">'+(ok?'✓ Quadra':sgn(e.diff))+'</span></div>';
     } else {
       b+='<div class="row"><span class="k">Contato</span><span class="v">'+eur(e.contato)+'</span></div>';
-      b+='<div class="tip" style="margin-top:10px">Nessun fondo di riferimento: nessun confronto.</div>';
+      b+='<div class="tip" style="margin-top:10px">Nessun conteggio di riferimento: nessun confronto.</div>';
     }
-    if(e.rows && e.rows.length) b+='<div class="glab" style="margin-top:12px">Tagli diversi da ieri sera</div>'+aprDiffTable(e.rows);
+    if(e.rows && e.rows.length) b+='<div class="glab" style="margin-top:12px">Tagli diversi</div>'+aprDiffTable(e.rows,e.refSrc);
     if(e.big && e.big.length) b+='<div class="aprbig">'+aprBigTxt(e.big)+'</div>';
     if(e.nota) b+='<div class="tip" style="margin-top:10px">Nota: '+e.nota.replace(/</g,'&lt;')+'</div>';
   }
@@ -3032,11 +3116,11 @@ $('adClose').onclick=function(){ $('aprDet').classList.add('hide'); };
 $('aprDet').onclick=function(e){ if(e.target===$('aprDet')) $('aprDet').classList.add('hide'); };
 
 var aprTimer=null;
-function aprRetryRef(c,d){
+function aprRetryRef(c,d,kind){
   setTimeout(async function(){
-    if(!aprRefErr || aprCassa!==c || aprDay!==d) return;
-    var r=await readFondo(c);
-    if(r.ok){ aprRefErr=false; aprRef=r.v; renderApr(); } else aprRetryRef(c,d);
+    if(!aprRefErr || aprCassa!==c || aprDay!==d || aprKind!==kind) return;
+    var r=await readRif(kind,c,d);
+    if(r.ok){ aprRefErr=false; aprRef=r.v; renderApr(); } else aprRetryRef(c,d,kind);
   },4000);
 }
 function startAperturaWatch(){
@@ -3058,7 +3142,7 @@ function renderDevSet(){
   });
   $('vsDevDesc').textContent = cur==='none'
     ? 'Nessun blocco su questo dispositivo (adatto al telefono del titolare).'
-    : 'Dalle 10:30 questo dispositivo chiede il conteggio della '+CASSE[cur].nome.toLowerCase()+
+    : 'Alle 10:30 e alle 17:45 questo dispositivo chiede il conteggio della '+CASSE[cur].nome.toLowerCase()+
       ' e non si usa finché non è fatto. Si salta solo con il PIN del titolare'+(pinData?'.':' — che non è ancora impostato.');
 }
 Array.prototype.forEach.call(document.querySelectorAll('#vsDevSeg button'),function(b){
