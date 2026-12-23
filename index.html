@@ -932,7 +932,7 @@ body.aprlock{overflow:hidden;}
 <div class="foot">
   Soglia scostamento: € <input type="number" id="fSoglia" value="5" step="0.5">
   &nbsp;·&nbsp; <button id="wipe">Cancella tutti i dati</button>
-  <div id="appVer" style="margin-top:8px;font-weight:800">Quadra — versione v45</div>
+  <div id="appVer" style="margin-top:8px;font-weight:800">Quadra — versione v1</div>
 </div>
 </div>
 
@@ -2218,8 +2218,7 @@ $('gFwd').onclick=function(){ gStep++; renderGuided(); window.scrollTo({top:0,be
    Il PIN non è mai salvato in chiaro: si conserva solo l'impronta
    (SHA-256 con un sale casuale), sincronizzata tra i dispositivi.
    È un blocco dell'interfaccia: ferma chi prende il tablet in mano. */
-var pinData=null, pinUntil=0, pinFails=0, pinLockUntil=0;
-var PIN_MINUTI=5;
+var pinData=null, pinFails=0, pinLockUntil=0;
 
 async function sha256(txt){
   var buf=new TextEncoder().encode(txt);
@@ -2263,11 +2262,10 @@ $('pinBox').onclick=function(e){ if(e.target===$('pinBox')) pinDone(null); };
 $('pinIn').oninput=function(){ $('pinIn').value=$('pinIn').value.replace(/\D/g,''); };
 $('pinIn').onkeydown=function(e){ if(e.key==='Enter') $('pinOk').click(); };
 
-/* chiede il PIN se impostato; resta sbloccato per qualche minuto */
+/* chiede il PIN se impostato: ogni volta, senza tenere niente sbloccato */
 async function requirePin(title,sub){
   await loadPin();
   if(!pinData) return true;
-  if(Date.now()<pinUntil) return true;
   var err='';
   while(true){
     if(Date.now()<pinLockUntil){
@@ -2277,7 +2275,7 @@ async function requirePin(title,sub){
     if(v===null) return false;
     if(Date.now()<pinLockUntil){ continue; }
     if(await pinMatches(v)){
-      pinFails=0; pinUntil=Date.now()+PIN_MINUTI*60*1000; return true;
+      pinFails=0; return true;
     }
     pinFails++;
     if(pinFails>=5){ pinLockUntil=Date.now()+30000; pinFails=0;
@@ -2308,7 +2306,7 @@ async function savePin(v){
 function renderPinSet(){
   $('vsPin').classList.toggle('hide', isStaff);
   $('pinState').textContent = pinData
-    ? 'Attiva: gli storici chiedono il PIN, che resta sbloccato per '+PIN_MINUTI+' minuti.'
+    ? 'Attiva: gli storici chiedono il PIN ogni volta che li apri.'
     : 'Non attiva: gli storici si aprono senza PIN.';
   $('pinSet').classList.toggle('hide', !!pinData);
   $('pinChg').classList.toggle('hide', !pinData);
@@ -2321,13 +2319,11 @@ $('pinSet').onclick=async function(){
 };
 $('pinChg').onclick=async function(){
   $('viewSet').classList.add('hide');
-  pinUntil=0;
   if(await requirePin()){ var v=await askNewPin(); if(v) await savePin(v); }
   renderPinSet(); $('viewSet').classList.remove('hide');
 };
 $('pinDel').onclick=async function(){
   $('viewSet').classList.add('hide');
-  pinUntil=0;
   if(await requirePin() && confirm('Rimuovere il PIN? Gli storici torneranno ad aprirsi liberamente.')){
     await store.del('pin'); pinData=null;
   }
@@ -3155,9 +3151,7 @@ async function aprSave(skipped){
       $('aprErr').textContent='Il PIN del titolare non è impostato: per proseguire conta il contante.';
       return;
     }
-    pinUntil=0;
     var ok=await requirePin('Sblocco del titolare','Inserisci il PIN del titolare');
-    pinUntil=0;      /* lo sblocco non deve lasciare aperti gli storici su questo dispositivo */
     if(!ok) return;
     p={skipped:true, by:me, ts:Date.now()};
     entry={c:c,d:d,t:kind,diff:null,contato:null,by:me,skip:true};
@@ -3481,7 +3475,6 @@ onAuthStateChanged(fbAuth, async function(user){
     $('gate').style.display='flex';
     $('whoB').textContent='';
     stopLive();
-    pinUntil=0;
     booted=false;
     hideApr(); stopMance();
     return;
