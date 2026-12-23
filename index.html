@@ -564,6 +564,11 @@ body.aprlock{overflow:hidden;}
         </div>
         <div class="vsd">Vale su tutti i dispositivi.</div>
       </div>
+      <div id="vsDati">
+        <div class="vsl" style="margin-top:18px">Dati salvati</div>
+        <div class="pinbtns"><button id="wipe" style="color:#a3262a">Cancella tutti i dati</button></div>
+        <div class="vsd" id="wipeMsg">Elimina check, storico e fondo lasciato. Non si possono recuperare. Serve il PIN.</div>
+      </div>
     </div>
   </div>
 </div>
@@ -961,8 +966,7 @@ body.aprlock{overflow:hidden;}
 
 <div class="foot">
   Soglia scostamento: € <input type="number" id="fSoglia" value="5" step="0.5">
-  &nbsp;·&nbsp; <button id="wipe">Cancella tutti i dati</button>
-  <div id="appVer" style="margin-top:8px;font-weight:800">Quadra — versione v1.6</div>
+  <div id="appVer" style="margin-top:8px;font-weight:800">Quadra — versione v2</div>
 </div>
 </div>
 
@@ -2537,6 +2541,8 @@ async function savePin(v){
 
 function renderPinSet(){
   $('vsPin').classList.toggle('hide', isStaff);
+  $('vsDati').classList.toggle('hide', isStaff);
+  disarmaWipe();
   $('pinState').textContent = pinData
     ? 'Attiva: gli storici chiedono il PIN ogni volta che li apri.'
     : 'Non attiva: gli storici si aprono senza PIN.';
@@ -2903,11 +2909,32 @@ $('fNota').oninput=recalc;
 $('fSoglia').oninput=async function(e){
   soglia=num(e.target.value)||0; await store.set('soglia',String(soglia)); recalc();
 };
+/* solo dalle Impostazioni: PIN e poi un secondo tocco, senza finestre di sistema */
+var wipeArmato=false, wipeT=null;
+var WIPE_TXT='Elimina check, storico e fondo lasciato. Non si possono recuperare. Serve il PIN.';
+function disarmaWipe(testo){
+  wipeArmato=false; clearTimeout(wipeT);
+  $('wipe').textContent='Cancella tutti i dati';
+  $('wipeMsg').textContent=testo||WIPE_TXT;
+}
 $('wipe').onclick=async function(){
-  if(!confirm('Cancellare tutti i check salvati? Non è reversibile.'))return;
+  if(isStaff) return;
+  if(!wipeArmato){
+    await loadPin();
+    /* senza un PIN letto (mai impostato, o rete assente) non si cancella niente */
+    if(!pinData){ disarmaWipe('Per cancellare serve un PIN: impostalo qui sopra, o controlla la connessione.'); return; }
+    if(!(await requirePin('Cancella tutti i dati','Serve il PIN del titolare'))) return;
+    wipeArmato=true;
+    $('wipe').textContent='Tocca ancora per cancellare tutto';
+    $('wipeMsg').textContent='Ultima conferma: non si torna indietro.';
+    wipeT=setTimeout(function(){ disarmaWipe(); },6000);
+    return;
+  }
+  disarmaWipe('Cancello…');
   for(var i=0;i<hist.length;i++){ await store.del(key(hist[i].c,hist[i].d,hist[i].t)); }
   await store.del('hist'); await store.del('fondo:principale'); await store.del('fondo:bar');
-  hist=[]; lastFondo=null; renderHist(); load();
+  hist=[]; lastFondo=null; lastFondoBar=null; drafts={}; curKey=null; renderHist(); load();
+  disarmaWipe('Dati cancellati.');
 };
 
 /* ===================== sincronizzazione live =====================
