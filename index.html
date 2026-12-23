@@ -868,6 +868,11 @@ body.aprlock{overflow:hidden;}
       </div>
     </div>
 
+    <div class="card hide" id="cPsp">
+      <div class="chead"><h2 id="pspTitle">Confronto con Passepartout</h2></div>
+      <div id="pspBody"></div>
+    </div>
+
     <div class="card hide" id="cConfronto">
       <div class="chead"><h2 id="confTitle">Confronto con il pranzo</h2></div>
       <div id="confBody"></div>
@@ -957,7 +962,7 @@ body.aprlock{overflow:hidden;}
 <div class="foot">
   Soglia scostamento: € <input type="number" id="fSoglia" value="5" step="0.5">
   &nbsp;·&nbsp; <button id="wipe">Cancella tutti i dati</button>
-  <div id="appVer" style="margin-top:8px;font-weight:800">Quadra — versione v1.4</div>
+  <div id="appVer" style="margin-top:8px;font-weight:800">Quadra — versione v1.6</div>
 </div>
 </div>
 
@@ -1328,13 +1333,12 @@ function corrLibero(){
 }
 function chiediLettura(){
   if(!lettore() || caricando) return;
-  var vuole = fbAuth.currentUser && curKey && !locked && isFull() && corrLibero();
+  var vuole = fbAuth.currentUser && curKey && !locked && isFull();
   window.quadraHost.leggi(vuole ? date : null);
 }
-function notaLettura(t){ if(t!==letturaNota){ letturaNota=t; renderOra(); } }
+function notaLettura(t){ if(corrLibero() && t!==letturaNota){ letturaNota=t; renderOra(); } }
 function riceviLettura(e){
-  if(caricando || !fbAuth.currentUser || locked || !isFull() || !corrLibero()) return;
-  if(document.activeElement===$('fCorr')) return;
+  if(caricando || !fbAuth.currentUser || locked || !isFull()) return;
   if(!e || !(e.totale>0)) return;
   if(e.data!==date){
     notaLettura('Su Passepartout è aperta la chiusura del '+e.data.slice(8)+'/'+e.data.slice(5,7)+
@@ -1347,12 +1351,67 @@ function riceviLettura(e){
     return;
   }
   letturaNota='';
+  var n=new Date(), ora=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0');
+  var prima=pspDi[curKey], cambiato=false;
+  var nuovo={totale:e.totale, fuori:e.fuori, annulli:e.annulli, sconti:e.sconti, ora:ora};
+  if(!prima || prima.totale!==nuovo.totale || prima.fuori!==nuovo.fuori ||
+     prima.annulli!==nuovo.annulli || prima.sconti!==nuovo.sconti){ pspDi[curKey]=nuovo; cambiato=true; }
   var v=e.totale.toFixed(2);
-  if($('fCorr').value===v) return;
-  var n=new Date();
-  corrLetto[curKey]={v:v, ora:String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0')};
-  $('fCorr').value=v;
-  recalc();
+  if(corrLibero() && document.activeElement!==$('fCorr') && $('fCorr').value!==v){
+    corrLetto[curKey]={v:v, ora:ora};
+    $('fCorr').value=v;
+    cambiato=true;
+  }
+  if(cambiato) recalc();
+}
+
+/* ============ confronto con i numeri di Passepartout ============
+   Contanti che Passepartout si aspetta = incassato meno i pagamenti non in cassa.
+   Le spese di cassa lì non sono registrate: si aggiungono ai contanti contati.   */
+var pspDi={}, pspAperto=null;
+/* sotto il taglio più piccolo che si conta non è una differenza vera */
+function tolleranza(){ return Math.min.apply(null, ALL.filter(attivo)); }
+function datiPsp(){
+  var salvati=savedDoc && savedDoc.psp;
+  var p = locked ? (salvati || pspDi[curKey]) : (pspDi[curKey] || salvati);
+  return (p && typeof p.totale==='number' && typeof p.fuori==='number') ? p : null;
+}
+function confronto(){
+  var p=datiPsp();
+  if(!p || !calc.full || !calc.ready) return null;
+  if(!locked && ($('fPos').value==='' || $('fAltri').value==='')) return null;
+  var elQ=r2(calc.pos-calc.mance+calc.altri), attesi=r2(p.totale-p.fuori);
+  var entrati=r2(calc.contato-calc.fondoP-calc.fondoB+calc.uTot);
+  return {p:p, elQ:elQ, el:r2(elQ-p.fuori), entrati:entrati, attesi:attesi, cash:r2(entrati-attesi),
+          corrDiverso:Math.abs(calc.corr-p.totale)>0.005};
+}
+function renderPsp(){
+  var c=confronto();
+  $('cPsp').classList.toggle('hide',!c);
+  if(!c) return;
+  function riga(nome,qui,la,tol){
+    var d=r2(qui-la), ok=Math.abs(d)<tol;
+    return '<div class="row"><span class="k">'+nome+'<small>qui '+eur(qui)+' · Passepartout '+eur(la)+'</small></span>'+
+           '<span class="v '+(ok?'ok':'bad')+'">'+(ok?'✓':sgn(d))+'</span></div>';
+  }
+  var h='';
+  if(c.corrDiverso) h+=riga('Corrispettivi',calc.corr,c.p.totale,0.005);
+  h+=riga('Contanti entrati',c.entrati,c.attesi,tolleranza());
+  h+=riga('POS e altri',c.elQ,c.p.fuori,tolleranza());
+  /* la cassa principale si usa con l'accesso del titolare: per tenerli riservati serve il PIN */
+  if(typeof c.p.annulli==='number' || typeof c.p.sconti==='number'){
+    if(pspAperto===curKey){
+      [['Annulli',c.p.annulli],['Sconti e abbuoni',c.p.sconti]].forEach(function(x){
+        if(typeof x[1]==='number') h+='<div class="row"><span class="k">'+x[0]+'</span><span class="v">'+eur(x[1])+'</span></div>';
+      });
+    } else h+='<button type="button" id="pspPiu" style="margin-top:8px;background:none;border:0;padding:4px 0;font:inherit;font-size:.75rem;font-weight:700;color:var(--soft);text-decoration:underline;cursor:pointer">Annulli e sconti (PIN)</button>';
+  }
+  $('pspTitle').textContent='Confronto con Passepartout'+(c.p.ora?' · letto alle '+c.p.ora:'');
+  $('pspBody').innerHTML=h;
+  if($('pspPiu')) $('pspPiu').onclick=async function(){
+    var k=curKey;
+    if(await requirePin('Annulli e sconti','Serve il PIN del titolare') && k===curKey){ pspAperto=k; renderPsp(); }
+  };
 }
 function hintCorr(){
   var a=corrLetto[curKey];
@@ -1394,10 +1453,29 @@ function oraStato(){
       return {t:'Scrivi il totale POS', va:'pos', s:'Terminale POS → sezione vendite. Niente? Scrivi 0.'+notte};
     if($('fAltri').value==='')
       return {t:'Scrivi Satispay, buoni e bonifici', va:'altri', s:'Apri l\'app Satispay. Niente? Scrivi 0.'+notte};
-    if(Math.abs(calc.diff)>soglia && !$('fNota').value.trim())
-      return calc.diff<0
-        ? {t:'Mancano '+eur(-calc.diff), va:'nota', c:'warn', s:'Ricontrolla soldi e spese. Se non torna, scrivi una nota.'}
-        : {t:'Ci sono '+eur(calc.diff)+' in più', va:'nota', c:'warn', s:'Ricontrolla importi e mance POS. Se non torna, scrivi una nota.'};
+    var c=confronto(), tol=tolleranza();
+    var preleva = sera ? r2((chiusura.takeTot||0)+((barCheck&&chiusuraB)?(chiusuraB.takeTot||0):0)) : 0;
+    var poi = preleva>0 ? ' Da prelevare: '+eur(preleva) : '';
+    if(c && c.corrDiverso)
+      return {t:'Corrispettivi diversi da Passepartout', va:'corr', c:'warn',
+              s:'Passepartout segna '+eur(c.p.totale)+', qui c\'è '+eur(calc.corr)+'.'};
+    /* soldi mancanti: l'avviso resta fino al salvataggio, anche sotto soglia e a nota scritta */
+    if(calc.diff<=-(tol-0.005)){
+      var scritta=!!$('fNota').value.trim();
+      var perche = !c ? 'Riconta soldi e spese.'
+        : c.el>=tol ? eur(c.el)+' pagati col POS risultano contanti su Passepartout: quelli non mancano.'
+        : c.el<=-tol ? 'Passepartout segna '+eur(-c.el)+' di POS o altri in più: controlla quei pagamenti.'
+        : 'POS e altri coincidono: mancano contanti, riconta.';
+      return {t:'Mancano '+eur(-calc.diff)+': fai una verifica', va: scritta?'save':'nota', c:'warn',
+              s: scritta ? 'Nella nota c\'è il tuo nome? Poi premi Salva check.'+poi
+                         : perche+' Scrivi il tuo nome nella nota.'};
+    }
+    if(c && Math.abs(calc.diff)<tol && Math.abs(c.el)>=tol)
+      return {t:'Non manca niente: un pagamento è battuto male', va:'save', c:'warn',
+              s:(c.el>0 ? eur(c.el)+' pagati col POS risultano contanti su Passepartout.'
+                        : eur(-c.el)+' pagati in contanti risultano POS o altri su Passepartout.')+' Poi premi Salva check.'+poi};
+    if(calc.diff>soglia && !$('fNota').value.trim())
+      return {t:'Ci sono '+eur(calc.diff)+' in più', va:'nota', c:'warn', s:'Ricontrolla importi e mance POS. Se non torna, scrivi una nota.'};
   }
   if(!$('save').disabled){
     var via = turno==='sera' ? r2((chiusura.takeTot||0)+((full&&barCheck&&chiusuraB)?(chiusuraB.takeTot||0):0)) : 0;
@@ -1518,6 +1596,8 @@ function recalc(){
 
   var needNote = full && ready && Math.abs(diff)>soglia;
   $('noteReq').classList.toggle('hide',!needNote);
+  $('fNota').placeholder = (full && ready && diff<-0.005) ? 'Scrivi il tuo nome e cosa hai controllato'
+                                                          : 'Nota o motivazione (facoltativa)';
   $('sLbl').textContent=soglia;
   $('save').disabled = locked || !ready || (needNote && !$('fNota').value.trim());
 
@@ -1528,6 +1608,7 @@ function recalc(){
 
   if(turno==='sera') renderChiusura();
   renderConfronto();
+  renderPsp();
   if(view==='guided') renderGuided();
   renderOra();
 }
@@ -2033,7 +2114,7 @@ function restoreDraft(st){
 /* ===================== caricamento ===================== */
 async function load(){
   stashDraft();                                  /* conserva ciò che si stava compilando */
-  caricando=true; letturaNota='';
+  caricando=true; letturaNota=''; pspAperto=null;
   var C=CASSE[cassa], full=C.full;
   curKey=draftKey(cassa,date,turno);
   mostraTorna();
@@ -2218,6 +2299,7 @@ async function doSave(){
     p.contatoBar=calc.contatoB; p.contatoTot=calc.contato;
     if(!conBar) p.senzaBar=true;
     p.atteso=calc.atteso; p.diff=calc.diff; p.mance=calc.mance||0;
+    var ps=datiPsp(); if(ps) p.psp=ps;
     if(turno==='sera'){
       p.keep=chiusura.keep;  p.keepTot=chiusura.keepTot;  p.takeTot=chiusura.takeTot;  p.target=targetOverride;
       p.keepB=chiusuraB.keep;p.keepTotB=chiusuraB.keepTot;p.takeTotB=chiusuraB.takeTot;p.targetB=targetOverrideB;
@@ -2318,7 +2400,7 @@ function applyView(){
 /* ===================== vista guidata =====================
    Stessi dati, stessi calcoli, stessa pagina: cambia solo che le
    sezioni vengono mostrate un passo alla volta.                   */
-var STEP_ELS=['cConta','cPromemoria','cIncassi','cUscite','cTotale','verd','cConfronto','cChiusura','cNota','cActs','cShare'];
+var STEP_ELS=['cConta','cPromemoria','cIncassi','cUscite','cTotale','verd','cPsp','cConfronto','cChiusura','cNota','cActs','cShare'];
 function vis(id){ var e=$(id); return e && !e.classList.contains('hide'); }
 
 function guidedSteps(){
@@ -2326,7 +2408,7 @@ function guidedSteps(){
   st.push({t:'Conta il contante', s:'Inserisci le quantità per ogni taglio', els:['cConta','cPromemoria']});
   if(vis('cIncassi')) st.push({t:'Incassi', s:'Corrispettivi, POS e altri pagamenti', els:['cIncassi']});
   if(vis('cUscite'))  st.push({t:'Uscite e acconti', s:'Soldi usciti dal cassetto senza una vendita', els:['cUscite']});
-  var ver=['cTotale','cConfronto','cChiusura'].filter(vis);
+  var ver=['cTotale','cPsp','cConfronto','cChiusura'].filter(vis);
   if(ver.length) st.push({t:'Verifica', s:'Controlla i numeri prima di chiudere', els:ver});
   st.push({t:'Risultato e salvataggio', s:'Se serve, aggiungi una nota', els:['verd','cNota','cActs','cShare']});
   return st;
