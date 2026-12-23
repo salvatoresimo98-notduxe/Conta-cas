@@ -297,6 +297,27 @@ html.big .verd .big{font-size:1.5rem;}
   font-size:.85rem;font-weight:800;}
 .utot .v{font-family:'JetBrains Mono',monospace;font-size:1.05rem;}
 
+/* ============ riga "Adesso" ============ */
+.ora{display:flex;align-items:center;gap:10px;width:calc(100% - 28px);max-width:1052px;margin:0 auto 10px;
+  text-align:left;border:2px solid var(--wine);border-radius:11px;background:var(--card);color:var(--ink);
+  padding:9px 12px;font-family:inherit;font-size:.93rem;font-weight:800;line-height:1.3;cursor:pointer;}
+.ora.hide{display:none;}
+.ora .oral{font-size:.68rem;color:var(--wine);text-transform:uppercase;letter-spacing:.04em;}
+.ora #oraFr{margin-left:auto;font-size:1.3rem;line-height:1;color:var(--faint);}
+.ora.ok{border-color:var(--green);background:var(--green-bg);} .ora.ok .oral{color:var(--green);}
+.ora.warn{border-color:var(--amber);background:var(--amber-bg);} .ora.warn .oral{color:var(--amber);}
+.gsez{font-size:.72rem;font-weight:800;color:var(--faint);margin:14px 0 6px;}
+.gsez:first-child{margin-top:0;}
+.gvoce{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;text-align:left;margin:0 0 6px;
+  border:1px solid var(--rule);border-radius:10px;background:var(--card);color:var(--ink);
+  padding:8px 12px;font-family:inherit;font-size:.98rem;font-weight:700;cursor:pointer;}
+.gvoce .gora{min-width:58px;font-size:.8rem;color:var(--wine);}
+.gvoce .gfr{margin-left:auto;color:var(--faint);font-size:1.3rem;}
+.gpasso{display:flex;align-items:center;gap:12px;margin:0 0 10px;font-size:1.02rem;font-weight:600;line-height:1.35;}
+.gpasso b{flex:0 0 30px;height:30px;border-radius:50%;background:var(--ink);color:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:.85rem;}
+.gfoot.hide{display:none;}
+
 /* ============ guida ============ */
 .helpb{width:26px;height:26px;border-radius:50%;border:1px solid var(--rule);
   background:var(--card);color:var(--soft);font-size:.82rem;font-weight:800;
@@ -424,6 +445,10 @@ body.aprlock{overflow:hidden;}
 .locked #mancia input,.locked #mancia textarea,.locked #manArc input,
 .locked #pinBox input,.locked #viewSet input,.locked #persone input,.locked #persone textarea
 {pointer-events:auto;opacity:1;}
+
+.backarc{display:block;margin:0 0 12px;border:1px solid var(--rule);background:var(--card);color:var(--wine);
+  font-weight:800;font-size:.86rem;padding:10px 16px;border-radius:20px;cursor:pointer;}
+.backarc.hide{display:none;}
 
 /* ============ mance POS ============ */
 .manbtn{border:1px solid var(--rule);background:var(--card);color:var(--wine);font-size:.78rem;
@@ -658,6 +683,7 @@ body.aprlock{overflow:hidden;}
       <button class="gclose" id="adClose" aria-label="Chiudi">×</button>
     </div>
     <div class="gbody" id="adBody"></div>
+    <div class="gfoot"><button class="gnav" id="adBack">‹ Torna allo storico</button></div>
   </div>
 </div>
 
@@ -691,17 +717,12 @@ body.aprlock{overflow:hidden;}
 <div id="guide" class="hide">
   <div class="gbox">
     <div class="ghead">
-      <div>
-        <div class="gtitle" id="gTitle"></div>
-        <div class="gstep" id="gStep"></div>
-      </div>
+      <div class="gtitle" id="gTitle"></div>
       <button class="gclose" id="gClose" aria-label="Chiudi">×</button>
     </div>
     <div class="gbody" id="gBody"></div>
-    <div class="gfoot">
+    <div class="gfoot hide" id="gPiede">
       <button class="gnav" id="gPrev">‹ Indietro</button>
-      <div class="gdots" id="gDots"></div>
-      <button class="gnav p" id="gNext">Avanti ›</button>
     </div>
   </div>
 </div>
@@ -743,9 +764,11 @@ body.aprlock{overflow:hidden;}
     <span class="sync off" id="syncB">connessione…</span>
     <span class="who" id="whoB"></span>
   </div>
+  <button type="button" id="ora" class="ora hide"><span class="oral">Adesso</span><span id="oraTxt"></span><span id="oraFr">›</span></button>
 </header>
 
 <div class="wrap">
+<button type="button" id="backArc" class="backarc hide">‹ Torna allo storico</button>
 <div id="gnav" class="hide">
   <div class="gprog" id="gProg"></div>
   <div class="gtit" id="gTit"></div>
@@ -932,7 +955,7 @@ body.aprlock{overflow:hidden;}
 <div class="foot">
   Soglia scostamento: € <input type="number" id="fSoglia" value="5" step="0.5">
   &nbsp;·&nbsp; <button id="wipe">Cancella tutti i dati</button>
-  <div id="appVer" style="margin-top:8px;font-weight:800">Quadra — versione v2</div>
+  <div id="appVer" style="margin-top:8px;font-weight:800">Quadra — versione v1.2</div>
 </div>
 </div>
 
@@ -1292,6 +1315,60 @@ $('aAdd').onclick=function(){
   uscite.push({tipo:'acconto',motivo:'',importo:''}); renderUscite();
 };
 
+/* ===================== riga "Adesso": la prossima cosa da fare ===================== */
+var oraVai=null;
+function oraStato(){
+  if(calc.contatoP===undefined) return null;
+  var full=isFull();
+  if(locked){
+    if(!isStaff && cassa==='bar' && barInUso && !isDone('principale',turno))
+      return {t:'Bar salvato ✓ Ora la principale', va:'principale', c:'ok'};
+    if(turno==='pranzo'){
+      if(isDone(cassa,'sera')) return {t:'Giornata chiusa ✓', c:'ok'};
+      return {t: date===today() ? 'Pranzo fatto ✓ Ci vediamo stasera' : 'Pranzo salvato ✓', c:'ok'};
+    }
+    if(!isDone(cassa,'pranzo')) return {t:'Salva di nuovo il pranzo', va:'pranzo', c:'warn'};
+    return {t:'Giornata chiusa ✓', c:'ok'};
+  }
+  if(cassa==='bar' && !barInUso) return null;
+  if(fondoErr) return {t:'Aspetta: sto leggendo il fondo di ieri', c:'warn'};
+  if(turno==='sera' && !refPranzo) return {t:'Prima salva il pranzo', va:'pranzo', c:'warn'};
+  if(full && conBar && !barCheck) return {t:'Prima salva il bar', va:'bar', c:'warn'};
+  if(calc.contatoP<=0) return {t:'Conta i soldi nel cassetto', va:'conta'};
+  if(full && $('fCorr').value==='') return {t:'Conta i soldi e scrivi i corrispettivi', va:'corr'};
+  if(full && Math.abs(calc.diff)>soglia && !$('fNota').value.trim())
+    return {t:(calc.diff<0?'Mancano ':'In più ')+eur(Math.abs(calc.diff))+': ricontrolla o scrivi una nota', va:'nota', c:'warn'};
+  if(!$('save').disabled) return {t: full?'Premi Salva check':'Conta i soldi, poi premi Salva check', va:'save'};
+  return null;
+}
+function renderOra(){
+  var o=oraStato(), b=$('ora');
+  oraVai=o?o.va||null:null;
+  b.className='ora'+(o?(o.c?' '+o.c:''):' hide');
+  if(!o) return;
+  $('oraTxt').textContent=o.t;
+  $('oraFr').classList.toggle('hide',!o.va);
+}
+/* porta nel punto giusto, anche nella vista guidata */
+function oraMostra(card,campo){
+  if(view==='guided'){
+    var st=guidedSteps();
+    for(var i=0;i<st.length;i++) if(st[i].els.indexOf(card)>=0){ gStep=i; renderGuided(); break; }
+  }
+  var el=$(campo||card);
+  el.scrollIntoView({behavior:'smooth',block:'center'});
+  if(campo && campo!=='save') el.focus({preventScroll:true});
+}
+$('ora').onclick=function(){
+  if(oraVai==='pranzo'){ turno='pranzo'; load(); }
+  else if(oraVai==='bar'){ cassa='bar'; load(); }
+  else if(oraVai==='principale'){ cassa='principale'; load(); }
+  else if(oraVai==='conta') oraMostra('cConta');
+  else if(oraVai==='corr') oraMostra('cIncassi','fCorr');
+  else if(oraVai==='nota') oraMostra('cNota','fNota');
+  else if(oraVai==='save') oraMostra('cActs','save');
+};
+
 /* ===================== ricalcolo ===================== */
 function recalc(){
   var full=isFull();
@@ -1383,6 +1460,7 @@ function recalc(){
   if(turno==='sera') renderChiusura();
   renderConfronto();
   if(view==='guided') renderGuided();
+  renderOra();
 }
 
 /* ===================== chiusura serale ===================== */
@@ -1888,6 +1966,7 @@ async function load(){
   stashDraft();                                  /* conserva ciò che si stava compilando */
   var C=CASSE[cassa], full=C.full;
   curKey=draftKey(cassa,date,turno);
+  mostraTorna();
   $('msg').textContent='';
   qty={}; uscite=[]; targetOverride=null; targetOverrideB=null; savedBy=''; prefillLabel=''; manceSaved=0;
   integ={ principale:{src:'riserva',qty:{}}, bar:{src:'altra',qty:{}} };
@@ -2406,6 +2485,7 @@ function renderDone(){
   Array.prototype.forEach.call(document.querySelectorAll('#segT button'), function(b){
     b.classList.toggle('done', isDone(cassa, b.dataset.v));
   });
+  renderOra();
 }
 
 /* ===================== storico ===================== */
@@ -2468,7 +2548,7 @@ function renderArchive(){
       var lab=document.createElement('div'); lab.className='arcday';
       lab.textContent=fmtD(h.d); body.appendChild(lab);
     }
-    body.appendChild(histRow(h, function(){ $('archive').classList.add('hide'); }, true));
+    body.appendChild(histRow(h, function(){ daArchivio(h); }, true));
   });
 }
 /* ============ storico uscite ============
@@ -2602,6 +2682,30 @@ $('allBtn').onclick=async function(){
   if(!(await requirePin())) return;
   renderArchive(); $('archive').classList.remove('hide');
 };
+/* ---- ritorno alla lista dal conteggio aperto ----
+   Vale solo finché si resta su quel conteggio; dopo 2 minuti richiede di nuovo il PIN. */
+var torna=null;
+function daArchivio(h){
+  var pos=$('arcBody').scrollTop;
+  $('archive').classList.add('hide');
+  var conteggio=(h.t==='apertura'||h.t==='pomeriggio');
+  torna={key: conteggio?null:draftKey(h.c,h.d,h.t), fino:Date.now()+2*60*1000, scroll:pos};
+  mostraTorna();
+}
+function mostraTorna(){
+  if(torna && torna.key && torna.key!==draftKey(cassa,date,turno)) torna=null;
+  $('backArc').classList.toggle('hide', !(torna && torna.key));
+}
+async function tornaAllaLista(){
+  var t=torna;
+  if(t && Date.now()>t.fino && !(await requirePin())) return;
+  torna=null; mostraTorna();
+  $('aprDet').classList.add('hide');
+  if(!t) return;
+  renderArchive(); $('archive').classList.remove('hide');
+  $('arcBody').scrollTop=t.scroll;
+}
+$('backArc').onclick=tornaAllaLista;
 $('arcClose').onclick=function(){ $('archive').classList.add('hide'); };
 $('archive').onclick=function(e){ if(e.target===$('archive')) $('archive').classList.add('hide'); };
 Array.prototype.forEach.call(document.querySelectorAll('#arcC button'), function(b){
@@ -2729,123 +2833,64 @@ $('gMail').onkeydown=function(e){ if(e.key==='Enter') $('gPass').focus(); };
 
 
 /* ===================== guida ===================== */
-var GUIDE=[
- {t:'A cosa serve questa app',
-  h:'<p>Serve a <b>contare la cassa e verificare che i conti tornino</b>, due volte al giorno: a fine pranzo e a fine serata.</p>'+
-    '<p>Le casse sono due — <b>Principale</b> e <b>Bar</b> — ma la contabilità è una sola: i corrispettivi del registratore comprendono anche le vendite del bar. Il contante è solo diviso in due cassetti.</p>'+
-    '<p>Per questo l\'app somma il contante delle due casse e lo confronta con quanto dovrebbe esserci in base alle vendite.</p>'+
-    '<div class="good">Tutto viene salvato online: quello che registra una persona lo vede subito anche l\'altra, su qualsiasi dispositivo.</div>'+
-    '<div class="tip" style="margin-top:8px">Con il pulsante <b>⚙</b> in alto scegli come vedere l\'app: <b>Guidata</b> (un passo alla volta) o <b>Completa</b> (tutto insieme), e se vuoi il <b>testo grande</b>. La scelta resta su questo dispositivo.</div>'},
+/* Guida a voci: si tocca quello che serve e si leggono pochi passi. */
+var gKey=null;
+function guidaVoci(){
+  var capo=!isStaff, bar=barInUso;
+  var blocco=['Conta i soldi nel cassetto','Premi Verifica','Non torna? Scrivi una nota','Premi Salva e sblocca'];
+  var pranzo=['Conta i soldi: scrivi solo quanti pezzi'], sera=['Conta i soldi nel cassetto'];
+  if(capo){
+    pranzo.push('Corrispettivi: Passepartout, Chiusura giornaliera','POS: dal terminale, sezione vendite',
+                'Altri: Satispay, buoni pasto, bonifici','Segna le spese, se ce ne sono');
+    sera.push('Scrivi gli incassi di tutto il giorno','Segna le spese, se ce ne sono');
+  }
+  pranzo.push('Premi Salva check');
+  sera.push('Togli quello che dice Preleva','Fondo basso? Premi Proponi i tagli','Premi Salva check');
+  var salva=['Manca il pranzo? Salva prima quello'];
+  if(capo && bar) salva.push('Manca il bar? Salva prima il bar');
+  if(capo) salva.push('Differenza rossa? Scrivi una nota','Corrispettivi vuoti? Scrivi il numero, anche 0');
+  else salva.push('Conta almeno un taglio');
 
- {t:'L\'ordine da rispettare',
-  h:'<p>Ci sono due regole di sequenza, e l\'app le fa rispettare da sola.</p>'+
-    '<p><b>1. Prima il Bar, poi la Principale</b><br>'+
-    'La Principale ha bisogno del conteggio del bar per fare la quadratura. Senza, compare <b>"Manca il conteggio del bar"</b> e il salvataggio resta bloccato.</p>'+
-    '<p><b>2. Prima il pranzo, poi la sera</b><br>'+
-    'La chiusura serale non parte se manca il check del pranzo di quella cassa: compare <b>"Manca il check del pranzo"</b>. Vale per entrambe le casse.</p>'+
-    '<div class="tip">Il check di metà giornata non è facoltativo: è quello che permette di capire in quale dei due servizi è nata una differenza. Senza, un ammanco resta senza spiegazione.</div>'},
-
- {t:'Contare il contante',
-  h:'<p>Nel riquadro <b>Conteggio contante</b> inserisci solo <b>quante banconote e monete</b> ci sono per ogni taglio. Gli importi li calcola l\'app.</p>'+
-    '<ul><li>Scrivi il numero nella casella, oppure usa i pulsanti <b>−</b> e <b>+</b>.</li>'+
-    '<li>In alto a destra vedi il totale aggiornarsi mentre conti.</li></ul>'+
-    '<p>Spesso la griglia è <b>già compilata</b> con l\'ultimo conteggio: la sera riprende quello del pranzo, a pranzo riprende il fondo lasciato la sera prima.</p>'+
-    '<div class="tip">Quando compare la barra gialla "Ripreso dal conteggio…", quei numeri sono solo un punto di partenza: vanno verificati sul cassetto, non confermati a occhi chiusi. Il link "azzera" svuota tutto se preferisci ricontare da zero.</div>'},
-
- {t:'Dove trovare i numeri degli incassi',
-  h:'<p>I tre valori da inserire nella Principale arrivano da <b>tre posti diversi</b>. Vanno presi uno per uno, non a memoria.</p>'+
-    '<p><b>1. Corrispettivi — dal gestionale sulla cassa principale</b><br>'+
-    'Apri <b>Chiusura giornaliera</b> in Passepartout e leggi <b>Totale incassato</b>.</p>'+
-    '<p><b>2. POS / carte — dal terminale POS</b><br>'+
-    'Sul POS entra in <b>sezione vendite</b> e leggi il totale.</p>'+
-    '<p><b>3. Altri elettronici — dall\'app Satispay</b><br>'+
-    'Apri l\'app e leggi l\'incassato della giornata. Qui vanno anche buoni pasto e bonifici, se ce ne sono stati.</p>'+
-    '<div class="tip">Sia sul POS sia su Satispay <b>controlla gli orari delle transazioni tra mezzanotte e le due</b>. Quando il servizio finisce dopo la mezzanotte, quei pagamenti vengono registrati con la data del giorno dopo pur appartenendo alla serata precedente: vanno esclusi dal totale di oggi e conteggiati nella serata a cui appartengono, altrimenti risulta un\'eccedenza oggi e un ammanco ieri.</div>'},
-
- {t:'Inserire gli incassi',
-  h:'<p>Il bar si limita al conteggio: gli incassi si inseriscono <b>solo nella Principale</b> e valgono per tutta l\'attività, bar compreso.</p>'+
-    '<ul><li><b>Corrispettivi</b> — il totale venduto.</li>'+
-    '<li><b>POS / carte</b> — tutti i pagamenti con carta.</li>'+
-    '<li><b>Altri elettronici</b> — Satispay, buoni pasto, bonifici.</li>'+
-    '<li><b>Fondo iniziale</b> — quanto c\'era nei due cassetti all\'apertura. Di solito è già compilato correttamente: <b>cambialo solo se sai che è sbagliato</b>.</li></ul>'+
-    '<p>A pranzo si inseriscono i valori del solo servizio pranzo; la sera quelli dell\'<b>intera giornata</b>, non della sola cena.</p>'+
-    '<div class="good">Controllo utile: in Passepartout, sotto "Totale incassato suddiviso per tipo pagamento", la colonna <b>Contanti</b> dice quanto contante dovrebbe essere entrato. Se non torna con il conteggio, l\'errore è quasi sempre in un\'uscita di cassa non registrata.</div>'},
-
- {t:'Uscite di cassa e acconti',
-  h:'<p>Ogni volta che escono soldi dal cassetto senza essere una vendita vanno registrati, altrimenti risultano mancanti e l\'app segnala un ammanco che non esiste. Ci sono due pulsanti:</p>'+
-    '<p><b>+ Uscita</b> — spese dell\'attività: fornitori, acquisti urgenti, rimborsi. Si scrive la causale.</p>'+
-    '<p><b>+ Acconto</b> — anticipi sullo stipendio. Si sceglie la persona da un elenco; il pulsante <b>＋</b> accanto permette di aggiungerne di nuove.</p>'+
-    '<p>Contano allo stesso modo nel calcolo — sono contante che esce — ma restano separati negli storici, così sai quanto ha preso ciascuno.</p>'+
-    '<div class="tip">Le uscite non registrate sono la causa più frequente di differenze inspiegabili.</div>'},
-
- {t:'Il conteggio delle 10:30',
-  h:'<p>Sui dispositivi delle casse, <b>dalle 10:30</b> compare una schermata che blocca l\'app finché non si <b>riconta il contante</b>. Serve a vedere se quello che è rimasto in cassetto coincide con quello che avevi lasciato ieri sera.</p>'+
-    '<ul><li>Conta i tagli nel cassetto, senza guardare il fondo di ieri.</li>'+
-    '<li>Premi <b>Verifica</b>: l\'app mostra differenza totale, tagli diversi e eventuali <b>50 / 100 rimasti</b>.</li>'+
-    '<li>Se la differenza supera la soglia, o ci sono 50 / 100, scrivi una <b>nota</b> per salvare.</li></ul>'+
-    '<p>Se l\'app viene aperta dopo le 10:30, la schermata compare subito. Il conteggio resta nello <b>Storico</b> (filtro "10:30") con chi e quando.</p>'+
-    '<div class="tip">Si salta solo con il <b>PIN del titolare</b>. Quale cassa vale su ogni dispositivo si sceglie da ⚙ → "Conteggi delle 10:30 e 17:45".</div>'},
- {t:'Il conteggio delle 17:45',
-  h:'<p>Prima del servizio serale, <b>dalle 17:45</b>, l\'app si blocca di nuovo e chiede di ricontare il cassetto. Serve a vedere se tra la <b>chiusura del pranzo</b> e l\'inizio della sera manca qualcosa.</p>'+
-    '<ul><li>Conta i tagli nel cassetto, poi premi <b>Verifica</b>.</li>'+
-    '<li>Se la differenza supera la soglia, scrivi una <b>nota</b> per salvare.</li>'+
-    '<li><b>Salva il check di pranzo prima delle 17:45</b>: se manca, il confronto è con il conteggio delle 10:30.</li></ul>'+
-    '<div class="tip">Lo trovi nello <b>Storico</b> (filtro "17:45"). Si salta solo con il <b>PIN del titolare</b>.</div>'},
-
- {t:'Mance pagate col POS',
-  h:'<p>Quando un cliente lascia la mancia con il POS, premi <b>＋ Mancia POS</b> in alto e scrivi <b>solo l\'importo</b>: data, ora e chi la registra li mette l\'app. Può farlo anche chi lavora al bar.</p>'+
-    '<p>La mancia è già dentro il totale POS ma <b>non è un incasso</b>: l\'app la toglie dal POS nel calcolo del contante atteso. Se non la registri, la differenza compare come <b>eccedenza</b> di pari importo.</p>'+
-    '<p>Per annullare una mancia sbagliata serve il PIN del titolare. A fine mese il titolare trova totale, numero e media in <b>Storico mance</b> (con PIN).</p>'+
-    '<div class="tip">Dopo mezzanotte e fino alle 4 le mance contano per il servizio del giorno prima.</div>'},
-
- {t:'Leggere il risultato',
-  h:'<p>Il riquadro colorato dice subito com\'è andata:</p>'+
-    '<ul><li><b>Verde "Quadra"</b> — contante e vendite coincidono.</li>'+
-    '<li><b>Giallo</b> — c\'è una piccola differenza, entro la soglia tollerata.</li>'+
-    '<li><b>Rosso</b> — la differenza supera la soglia: prima di salvare devi scrivere una <b>nota</b> che spieghi cosa è successo.</li></ul>'+
-    '<p>Sotto trovi i tre numeri del calcolo: <b>Atteso</b>, <b>Contato</b> e <b>Differenza</b>.</p>'+
-    '<div class="tip">Una differenza va sempre cercata prima nelle uscite non registrate e nei conteggi, non data per persa.</div>'},
-
- {t:'La chiusura serale',
-  h:'<p>La sera, dopo il conteggio, l\'app calcola da sola <b>cosa prelevare e cosa lasciare</b> in ciascuna cassa. Non devi decidere nulla:</p>'+
-    '<ul><li><b>Preleva</b> — i tagli da togliere e portare via.</li>'+
-    '<li><b>Lascia in cassa</b> — quello che resta come fondo per domani.</li></ul>'+
-    '<p>Le regole che segue: le banconote da <b>50 e 100 escono sempre</b> (nel fondo non servirebbero a dare resto) e le <b>monete restano</b>, si toccano solo se non c\'è altro modo.</p>'+
-    '<p>Se il fondo non arriva al minimo, compare <b>Integra il fondo</b>: scegli se prendere i tagli dall\'altra cassa o dalla riserva, e premi "Proponi i tagli".</p>'},
-
- {t:'Salvare e condividere',
-  h:'<p>Premi <b>Salva check</b> per registrare. Fino a quel momento non è salvato niente e gli altri non vedono nulla.</p>'+
-    '<p>Dopo il salvataggio compare il <b>Riepilogo da condividere</b>, con tre pulsanti: <b>Condividi</b> (WhatsApp, mail), <b>Copia</b> o <b>Scarica</b>.</p>'+
-    '<p>Un check salvato si blocca per evitare modifiche accidentali. Per correggerlo usa <b>Sblocca</b>, cambia quello che serve e <b>risalva</b>: finché non lo fai il turno torna da fare.</p>'+
-    '<div class="good">La spunta verde sui pulsanti Pranzo e Sera indica il turno già registrato. Sulle casse compare solo quando entrambi i turni sono fatti.</div>'},
-
- {t:'Le regole d\'oro',
-  h:'<ul><li><b>Bar prima, Principale dopo.</b> Sempre.</li>'+
-    '<li><b>Conta davvero.</b> I numeri precompilati sono una comodità, non un conteggio.</li>'+
-    '<li><b>Registra ogni uscita di cassa</b>, anche pochi euro.</li>'+
-    '<li><b>Salva.</b> Senza salvare, il lavoro è perso e la Principale resta bloccata.</li>'+
-    '<li><b>Non modificare il fondo iniziale</b> se non sai perché lo stai facendo: è la causa tipica di differenze inventate.</li>'+
-    '<li><b>Se qualcosa non torna</b>, scrivilo nella nota: serve a ricostruire cos\'è successo giorni dopo.</li></ul>'+
-    '<div class="good">In alto a destra l\'indicatore mostra se i dati sono sincronizzati. Se dice "offline", puoi lavorare lo stesso: i dati partono appena torna la connessione.</div>'}
-];
-var gI=0;
-function gRender(){
-  var g=GUIDE[gI];
-  $('gTitle').textContent=g.t;
-  $('gStep').textContent='Passo '+(gI+1)+' di '+GUIDE.length;
-  $('gBody').innerHTML=g.h;
-  $('gBody').scrollTop=0;
-  $('gPrev').disabled = gI===0;
-  $('gNext').textContent = gI===GUIDE.length-1 ? 'Ho capito' : 'Avanti ›';
-  var d=''; for(var i=0;i<GUIDE.length;i++) d+='<i'+(i===gI?' class="on"':'')+'></i>';
-  $('gDots').innerHTML=d;
+  var v=[];
+  v.push({g:'La tua giornata',k:'m',w:'10:30',t:'Conta il cassetto',p:blocco,n:'Si salta solo col PIN del titolare'});
+  v.push({k:'p',w:'Pranzo',t:'Chiudi il pranzo',p:pranzo,n:(capo&&bar)?'Prima si salva il bar':''});
+  v.push({k:'m2',w:'17:45',t:'Ricontrolla il cassetto',p:blocco,n:'Prima salva il pranzo'});
+  v.push({k:'s',w:'Sera',t:'Chiudi la giornata',p:sera,n:capo?'POS e Satispay dopo mezzanotte sono di stasera':''});
+  v.push({g:'Quando serve',k:'t',t:'Mancia col POS',p:['Premi ＋ Mancia POS','Scrivi solo l\'importo'],n:'Se non la segni, i conti non tornano'});
+  if(capo) v.push({k:'u',t:'Spesa o acconto',p:['Spesa: ＋ Uscita e scrivi per cosa','Anticipo: ＋ Acconto e scegli il nome'],n:'Segnale tutte, anche di pochi euro'});
+  v.push({g:'Qualcosa non va?',k:'x',t:'Non mi fa salvare',p:salva,n:''});
+  if(capo) v.push({k:'y',t:'I conti non tornano',p:['Riconta i soldi','Hai segnato tutte le spese?','Hai segnato le mance POS?','Controlla gli orari dopo mezzanotte'],n:'Ancora niente? Scrivilo nella nota'});
+  v.push({k:'z',t:'Ho sbagliato',p:['Premi Sblocca','Correggi','Premi Salva check'],n:''});
+  return v;
 }
-function gOpen(){ gI=0; gRender(); $('guide').classList.remove('hide'); }
+function gRender(){
+  var voci=guidaVoci(), voce=voci.filter(function(x){ return x.k===gKey; })[0];
+  var h='';
+  if(!voce){
+    gKey=null;
+    voci.forEach(function(x){
+      if(x.g) h+='<div class="gsez">'+x.g+'</div>';
+      h+='<button type="button" class="gvoce" data-k="'+x.k+'">'+(x.w?'<span class="gora">'+x.w+'</span>':'')+
+         '<span>'+x.t+'</span><span class="gfr">›</span></button>';
+    });
+    h+='<div class="gsez">Scritte piccole? ⚙ → Testo grande</div>';
+  } else {
+    voce.p.forEach(function(passo,i){ h+='<div class="gpasso"><b>'+(i+1)+'</b><span>'+passo+'</span></div>'; });
+    if(voce.n) h+='<div class="tip">'+voce.n+'</div>';
+  }
+  $('gTitle').textContent=voce?voce.t:'Cosa devi fare?';
+  $('gPiede').classList.toggle('hide',!voce);
+  $('gBody').innerHTML=h;
+  $('gBody').scrollTop=0;
+  Array.prototype.forEach.call(document.querySelectorAll('#gBody .gvoce'),function(el){
+    el.onclick=function(){ gKey=el.dataset.k; gRender(); };
+  });
+}
+function gOpen(){ gKey=null; gRender(); $('guide').classList.remove('hide'); }
 function gClose(){ $('guide').classList.add('hide'); }
 $('helpBtn').onclick=gOpen;
 $('gClose').onclick=gClose;
-$('gPrev').onclick=function(){ if(gI>0){ gI--; gRender(); } };
-$('gNext').onclick=function(){ if(gI<GUIDE.length-1){ gI++; gRender(); } else gClose(); };
+$('gPrev').onclick=function(){ gKey=null; gRender(); };
 $('guide').onclick=function(e){ if(e.target===$('guide')) gClose(); };
 document.addEventListener('keydown',function(e){
   if(e.key==='Escape' && !$('pinBox').classList.contains('hide')){ pinDone(null); return; }
@@ -2873,8 +2918,7 @@ document.addEventListener('keydown',function(e){
   }
   if($('guide').classList.contains('hide')) return;
   if(e.key==='Escape') gClose();
-  if(e.key==='ArrowRight') $('gNext').click();
-  if(e.key==='ArrowLeft' && gI>0) $('gPrev').click();
+  if(e.key==='ArrowLeft' && gKey) $('gPrev').click();
 });
 
 /* ===================== utilità ===================== */
@@ -3211,8 +3255,9 @@ async function openAprDet(h){
   }
   $('adBody').innerHTML=b;
 }
-$('adClose').onclick=function(){ $('aprDet').classList.add('hide'); };
-$('aprDet').onclick=function(e){ if(e.target===$('aprDet')) $('aprDet').classList.add('hide'); };
+$('adClose').onclick=tornaAllaLista;
+$('adBack').onclick=tornaAllaLista;
+$('aprDet').onclick=function(e){ if(e.target===$('aprDet')) tornaAllaLista(); };
 
 var aprTimer=null;
 function aprRetryRef(c,d,kind){
@@ -3479,6 +3524,7 @@ onAuthStateChanged(fbAuth, async function(user){
     $('gate').style.display='flex';
     $('whoB').textContent='';
     stopLive();
+    torna=null; $('backArc').classList.add('hide');
     booted=false;
     hideApr(); stopMance();
     return;
