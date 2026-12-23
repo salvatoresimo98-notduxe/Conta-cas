@@ -932,7 +932,7 @@ body.aprlock{overflow:hidden;}
 <div class="foot">
   Soglia scostamento: € <input type="number" id="fSoglia" value="5" step="0.5">
   &nbsp;·&nbsp; <button id="wipe">Cancella tutti i dati</button>
-  <div id="appVer" style="margin-top:8px;font-weight:800">Quadra — versione v1</div>
+  <div id="appVer" style="margin-top:8px;font-weight:800">Quadra — versione v2</div>
 </div>
 </div>
 
@@ -2384,7 +2384,12 @@ function isDone(c,t){
   return false;
 }
 /* sceglie il turno da fare per la cassa e la giornata correnti */
+function barContato(){
+  return hist.some(function(h){ return h.c==='bar' && h.d===date && (h.t==='pranzo'||h.t==='sera'); });
+}
 function autoTurno(){
+  /* bar non in uso: cambiando giorno non si resta su una cassa che quel giorno non c'è */
+  if(!isStaff && !barInUso && cassa==='bar' && !barContato()) cassa='principale';
   turno = isDone(cassa,'pranzo') ? 'sera' : 'pranzo';
 }
 
@@ -2393,8 +2398,7 @@ function renderDone(){
      i pulsanti turno restano per turno, sulla cassa selezionata */
   if(!isStaff){
     /* con il bar non in uso il selettore sparisce, ma non nei giorni in cui il bar era stato contato */
-    var barQuelGiorno=hist.some(function(h){ return h.c==='bar' && h.d===date && (h.t==='pranzo'||h.t==='sera'); });
-    $('segC').classList.toggle('hide', !barInUso && cassa==='principale' && !barQuelGiorno);
+    $('segC').classList.toggle('hide', !barInUso && cassa==='principale' && !barContato());
     Array.prototype.forEach.call(document.querySelectorAll('#segC button'), function(b){
       b.classList.toggle('done', isDone(b.dataset.v,'pranzo') && isDone(b.dataset.v,'sera'));
     });
