@@ -932,7 +932,7 @@ body.aprlock{overflow:hidden;}
 <div class="foot">
   Soglia scostamento: € <input type="number" id="fSoglia" value="5" step="0.5">
   &nbsp;·&nbsp; <button id="wipe">Cancella tutti i dati</button>
-  <div id="appVer" style="margin-top:8px;font-weight:800">Quadra — versione v44</div>
+  <div id="appVer" style="margin-top:8px;font-weight:800">Quadra — versione v45</div>
 </div>
 </div>
 
@@ -1899,7 +1899,6 @@ async function load(){
   /* guardando un check chiuso, gli altri check si mostrano com'erano */
   var vistaChiusa=false;
   if(giaSalvato){ try{ vistaChiusa=!JSON.parse(giaSalvato).riaperto; }catch(e){} }
-  $('segC').classList.toggle('hide', isStaff || (!barInUso && cassa==='principale'));
 
   /* ultimo fondo lasciato in ciascuna cassa */
   lastFondo=null; lastFondoBar=null; fondoErr=false;
@@ -2397,6 +2396,9 @@ function renderDone(){
   /* una cassa è spuntata solo quando ha entrambi i turni registrati;
      i pulsanti turno restano per turno, sulla cassa selezionata */
   if(!isStaff){
+    /* con il bar non in uso il selettore sparisce, ma non nei giorni in cui il bar era stato contato */
+    var barQuelGiorno=hist.some(function(h){ return h.c==='bar' && h.d===date && (h.t==='pranzo'||h.t==='sera'); });
+    $('segC').classList.toggle('hide', !barInUso && cassa==='principale' && !barQuelGiorno);
     Array.prototype.forEach.call(document.querySelectorAll('#segC button'), function(b){
       b.classList.toggle('done', isDone(b.dataset.v,'pranzo') && isDone(b.dataset.v,'sera'));
     });
