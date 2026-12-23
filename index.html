@@ -302,6 +302,8 @@ html.big .verd .big{font-size:1.5rem;}
   text-align:left;border:2px solid var(--wine);border-radius:11px;background:var(--card);color:var(--ink);
   padding:9px 12px;font-family:inherit;font-size:.93rem;font-weight:800;line-height:1.3;cursor:pointer;}
 .ora.hide{display:none;}
+.ora .oracorpo{display:flex;flex-direction:column;gap:2px;min-width:0;}
+.ora #oraSub{font-size:.8rem;font-weight:600;color:var(--soft);line-height:1.35;}
 .ora .oral{font-size:.68rem;color:var(--wine);text-transform:uppercase;letter-spacing:.04em;}
 .ora #oraFr{margin-left:auto;font-size:1.3rem;line-height:1;color:var(--faint);}
 .ora.ok{border-color:var(--green);background:var(--green-bg);} .ora.ok .oral{color:var(--green);}
@@ -764,7 +766,7 @@ body.aprlock{overflow:hidden;}
     <span class="sync off" id="syncB">connessione…</span>
     <span class="who" id="whoB"></span>
   </div>
-  <button type="button" id="ora" class="ora hide"><span class="oral">Adesso</span><span id="oraTxt"></span><span id="oraFr">›</span></button>
+  <button type="button" id="ora" class="ora hide"><span class="oral">Adesso</span><span class="oracorpo"><span id="oraTxt"></span><span id="oraSub"></span></span><span id="oraFr">›</span></button>
 </header>
 
 <div class="wrap">
@@ -955,7 +957,7 @@ body.aprlock{overflow:hidden;}
 <div class="foot">
   Soglia scostamento: € <input type="number" id="fSoglia" value="5" step="0.5">
   &nbsp;·&nbsp; <button id="wipe">Cancella tutti i dati</button>
-  <div id="appVer" style="margin-top:8px;font-weight:800">Quadra — versione v1.2</div>
+  <div id="appVer" style="margin-top:8px;font-weight:800">Quadra — versione v1.4</div>
 </div>
 </div>
 
@@ -1315,6 +1317,49 @@ $('aAdd').onclick=function(){
   uscite.push({tipo:'acconto',motivo:'',importo:''}); renderUscite();
 };
 
+/* ===================== corrispettivi letti da Passepartout =====================
+   Solo nel programma per PC: Quadra.exe guarda la Chiusura giornaliera e passa
+   qui data e totale. Quello che si scrive a mano non viene mai sovrascritto.   */
+var corrLetto={}, corrMano={}, letturaNota='', caricando=false;
+function lettore(){ return !!(window.quadraHost && window.quadraHost.leggi && window.quadraHost.onLetto); }
+function corrLibero(){
+  var v=$('fCorr').value, a=corrLetto[curKey];
+  return !corrMano[curKey] && (v==='' || (!!a && a.v===v));
+}
+function chiediLettura(){
+  if(!lettore() || caricando) return;
+  var vuole = fbAuth.currentUser && curKey && !locked && isFull() && corrLibero();
+  window.quadraHost.leggi(vuole ? date : null);
+}
+function notaLettura(t){ if(t!==letturaNota){ letturaNota=t; renderOra(); } }
+function riceviLettura(e){
+  if(caricando || !fbAuth.currentUser || locked || !isFull() || !corrLibero()) return;
+  if(document.activeElement===$('fCorr')) return;
+  if(!e || !(e.totale>0)) return;
+  if(e.data!==date){
+    notaLettura('Su Passepartout è aperta la chiusura del '+e.data.slice(8)+'/'+e.data.slice(5,7)+
+                ', qui stai chiudendo il '+date.slice(8)+'/'+date.slice(5,7)+'.');
+    return;
+  }
+  /* la sera un totale fermo a quello del pranzo è una schermata non aggiornata */
+  if(turno==='sera' && refPranzo && typeof refPranzo.corr==='number' && e.totale<=refPranzo.corr+0.005){
+    notaLettura('Il totale su Passepartout è ancora quello del pranzo: premi «Aggiorna statistiche».');
+    return;
+  }
+  letturaNota='';
+  var v=e.totale.toFixed(2);
+  if($('fCorr').value===v) return;
+  var n=new Date();
+  corrLetto[curKey]={v:v, ora:String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0')};
+  $('fCorr').value=v;
+  recalc();
+}
+function hintCorr(){
+  var a=corrLetto[curKey];
+  $('corrHint').textContent = (a && a.v===$('fCorr').value) ? 'letto da Passepartout alle '+a.ora+', controlla'
+    : 'Passepartout → Chiusura giornaliera → Totale incassato';
+}
+
 /* ===================== riga "Adesso": la prossima cosa da fare ===================== */
 var oraVai=null;
 function oraStato(){
@@ -1335,18 +1380,40 @@ function oraStato(){
   if(turno==='sera' && !refPranzo) return {t:'Prima salva il pranzo', va:'pranzo', c:'warn'};
   if(full && conBar && !barCheck) return {t:'Prima salva il bar', va:'bar', c:'warn'};
   if(calc.contatoP<=0) return {t:'Conta i soldi nel cassetto', va:'conta'};
-  if(full && $('fCorr').value==='') return {t:'Conta i soldi e scrivi i corrispettivi', va:'corr'};
-  if(full && Math.abs(calc.diff)>soglia && !$('fNota').value.trim())
-    return {t:(calc.diff<0?'Mancano ':'In più ')+eur(Math.abs(calc.diff))+': ricontrolla o scrivi una nota', va:'nota', c:'warn'};
-  if(!$('save').disabled) return {t: full?'Premi Salva check':'Conta i soldi, poi premi Salva check', va:'save'};
+  if(full){
+    var sera=(turno==='sera');
+    /* i pagamenti dopo mezzanotte appartengono alla serata appena finita */
+    var notte = sera ? ' Conta anche quelli dopo mezzanotte.' : ' Togli quelli di stanotte dopo mezzanotte.';
+    if($('fCorr').value==='' && lettore() && !corrMano[curKey])
+      return {t:'Apri la Chiusura giornaliera', va:'corr', c: letturaNota?'warn':undefined,
+              s: letturaNota || 'Su Passepartout: il totale lo scrive Quadra. Se non compare, scrivilo tu.'};
+    if($('fCorr').value==='')
+      return {t:'Scrivi i corrispettivi', va:'corr',
+              s:'Passepartout → Chiusura giornaliera → Totale incassato'+(sera?' di tutto il giorno':'')};
+    if($('fPos').value==='')
+      return {t:'Scrivi il totale POS', va:'pos', s:'Terminale POS → sezione vendite. Niente? Scrivi 0.'+notte};
+    if($('fAltri').value==='')
+      return {t:'Scrivi Satispay, buoni e bonifici', va:'altri', s:'Apri l\'app Satispay. Niente? Scrivi 0.'+notte};
+    if(Math.abs(calc.diff)>soglia && !$('fNota').value.trim())
+      return calc.diff<0
+        ? {t:'Mancano '+eur(-calc.diff), va:'nota', c:'warn', s:'Ricontrolla soldi e spese. Se non torna, scrivi una nota.'}
+        : {t:'Ci sono '+eur(calc.diff)+' in più', va:'nota', c:'warn', s:'Ricontrolla importi e mance POS. Se non torna, scrivi una nota.'};
+  }
+  if(!$('save').disabled){
+    var via = turno==='sera' ? r2((chiusura.takeTot||0)+((full&&barCheck&&chiusuraB)?(chiusuraB.takeTot||0):0)) : 0;
+    return {t: full?'Premi Salva check':'Conta i soldi, poi premi Salva check', va:'save',
+            s: via>0 ? 'Da prelevare: '+eur(via) : ''};
+  }
   return null;
 }
 function renderOra(){
+  hintCorr(); chiediLettura();
   var o=oraStato(), b=$('ora');
   oraVai=o?o.va||null:null;
   b.className='ora'+(o?(o.c?' '+o.c:''):' hide');
   if(!o) return;
   $('oraTxt').textContent=o.t;
+  $('oraSub').textContent=o.s||'';
   $('oraFr').classList.toggle('hide',!o.va);
 }
 /* porta nel punto giusto, anche nella vista guidata */
@@ -1365,6 +1432,8 @@ $('ora').onclick=function(){
   else if(oraVai==='principale'){ cassa='principale'; load(); }
   else if(oraVai==='conta') oraMostra('cConta');
   else if(oraVai==='corr') oraMostra('cIncassi','fCorr');
+  else if(oraVai==='pos') oraMostra('cIncassi','fPos');
+  else if(oraVai==='altri') oraMostra('cIncassi','fAltri');
   else if(oraVai==='nota') oraMostra('cNota','fNota');
   else if(oraVai==='save') oraMostra('cActs','save');
 };
@@ -1964,6 +2033,7 @@ function restoreDraft(st){
 /* ===================== caricamento ===================== */
 async function load(){
   stashDraft();                                  /* conserva ciò che si stava compilando */
+  caricando=true; letturaNota='';
   var C=CASSE[cassa], full=C.full;
   curKey=draftKey(cassa,date,turno);
   mostraTorna();
@@ -2082,6 +2152,7 @@ async function load(){
   renderGuided();
   if(liveHist) watchCurrent();
   watchMance();
+  caricando=false; chiediLettura();
 }
 
 /* ===================== fondo di ieri sera: avviso e nuovi tentativi ===================== */
@@ -2736,6 +2807,16 @@ $('prev').onclick=function(){ date=shift(date,-1); autoTurno(); load(); };
 $('next').onclick=function(){ date=shift(date,1); autoTurno(); load(); };
 $('today').onclick=function(){ date=today(); autoTurno(); load(); };
 ['fCorr','fPos','fAltri','fFondo','fFondoBar'].forEach(function(i){ $(i).oninput=recalc; });
+/* un numero scritto a mano vince sempre; campo svuotato = si torna a leggerlo */
+$('fCorr').oninput=function(){
+  if(this.value===''){ delete corrMano[curKey]; delete corrLetto[curKey]; }
+  else corrMano[curKey]=true;
+  recalc();
+};
+if(lettore()){
+  window.quadraHost.onLetto(riceviLettura);
+  setInterval(chiediLettura,15000);
+}
 $('fNota').oninput=recalc;
 $('fSoglia').oninput=async function(e){
   soglia=num(e.target.value)||0; await store.set('soglia',String(soglia)); recalc();
