@@ -440,6 +440,11 @@ html.big .verd .big{font-size:1.5rem;}
 #aprDet,#mancia,#manArc{position:fixed;inset:0;z-index:92;background:rgba(31,29,24,.5);
   display:flex;align-items:center;justify-content:center;padding:16px;}
 body.aprlock{overflow:hidden;}
+#leggiRiga{padding:4px 0 8px;}
+#leggiBtn{width:100%;padding:12px;border-radius:10px;border:2px solid var(--ink);background:var(--card);color:var(--ink);font:inherit;font-weight:700;cursor:pointer;}
+#leggiBtn:disabled{opacity:.55;cursor:progress;}
+#leggiMsg{margin-top:6px;font-size:.8rem;font-weight:600;color:#8a5a12;}
+#avvPranzo{position:fixed;inset:0;z-index:97;background:rgba(31,29,24,.6);display:flex;align-items:center;justify-content:center;padding:16px;}
 .fondowarn{background:var(--amber-bg);color:var(--amber);border-radius:11px;padding:11px 13px;
   font-size:.84rem;font-weight:700;line-height:1.45;margin:0 0 12px;}
 /* il check del giorno salvato (body.locked) blocca i campi della pagina, non quelli delle finestre sopra */
@@ -655,6 +660,16 @@ body.aprlock{overflow:hidden;}
   </div>
 </div>
 
+<div id="avvPranzo" class="hide" role="alertdialog" aria-labelledby="avvTit">
+  <div class="gbox" style="max-width:420px">
+    <div class="ghead">
+      <div><div class="gtitle" id="avvTit">Esegui la chiusura del pranzo</div>
+        <div class="gstep" id="avvSub"></div></div>
+    </div>
+    <div class="gfoot"><button type="button" class="gnav p" id="avvOk" style="flex:1">Conferma</button></div>
+  </div>
+</div>
+
 <div id="apr" class="hide">
   <div class="gbox" style="max-width:560px">
     <div class="ghead">
@@ -817,6 +832,10 @@ body.aprlock{overflow:hidden;}
         <label>Corrispettivi <small id="corrHint"></small></label>
         <span class="cur">€</span><input type="number" id="fCorr" step="0.01" inputmode="decimal" placeholder="0,00">
       </div>
+      <div id="leggiRiga" class="hide">
+        <button type="button" id="leggiBtn">Leggi da Passepartout</button>
+        <div id="leggiMsg" class="hide" role="status"></div>
+      </div>
       <div class="fld">
         <label>POS / carte <small>dal terminale POS, sezione vendite</small></label>
         <span class="cur">€</span><input type="number" id="fPos" step="0.01" inputmode="decimal" placeholder="0,00">
@@ -966,7 +985,7 @@ body.aprlock{overflow:hidden;}
 
 <div class="foot">
   Soglia scostamento: € <input type="number" id="fSoglia" value="5" step="0.5">
-  <div id="appVer" style="margin-top:8px;font-weight:800">Quadra — versione v2</div>
+  <div id="appVer" style="margin-top:8px;font-weight:800">Quadra — versione v2.2</div>
 </div>
 </div>
 
@@ -1330,7 +1349,9 @@ $('aAdd').onclick=function(){
    Solo nel programma per PC: Quadra.exe guarda la Chiusura giornaliera e passa
    qui data e totale. Quello che si scrive a mano non viene mai sovrascritto.   */
 var corrLetto={}, corrMano={}, letturaNota='', caricando=false;
-function lettore(){ return !!(window.quadraHost && window.quadraHost.leggi && window.quadraHost.onLetto); }
+function aRichiesta(){ return !!(window.quadraHost && window.quadraHost.leggiOra && window.quadraHost.onEsito); }
+/* lettura continua: resta solo per il programma PC non ancora aggiornato */
+function lettore(){ return !aRichiesta() && !!(window.quadraHost && window.quadraHost.leggi && window.quadraHost.onLetto); }
 function corrLibero(){
   var v=$('fCorr').value, a=corrLetto[curKey];
   return !corrMano[curKey] && (v==='' || (!!a && a.v===v));
@@ -1355,19 +1376,65 @@ function riceviLettura(e){
     return;
   }
   letturaNota='';
+  if(segnaLettura(e, corrLibero() && document.activeElement!==$('fCorr'))) recalc();
+}
+/* tiene i numeri letti e, se si può, scrive il totale nel campo */
+function segnaLettura(e, scrivi){
   var n=new Date(), ora=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0');
   var prima=pspDi[curKey], cambiato=false;
   var nuovo={totale:e.totale, fuori:e.fuori, annulli:e.annulli, sconti:e.sconti, ora:ora};
   if(!prima || prima.totale!==nuovo.totale || prima.fuori!==nuovo.fuori ||
      prima.annulli!==nuovo.annulli || prima.sconti!==nuovo.sconti){ pspDi[curKey]=nuovo; cambiato=true; }
   var v=e.totale.toFixed(2);
-  if(corrLibero() && document.activeElement!==$('fCorr') && $('fCorr').value!==v){
-    corrLetto[curKey]={v:v, ora:ora};
-    $('fCorr').value=v;
-    cambiato=true;
-  }
-  if(cambiato) recalc();
+  if(scrivi && $('fCorr').value!==v){ corrLetto[curKey]={v:v, ora:ora}; $('fCorr').value=v; cambiato=true; }
+  return cambiato;
 }
+
+/* ---- lettura a richiesta: una fotografia quando si preme il tasto ---- */
+var inLettura=null, esitoDi={}, lettT=null;
+function renderLeggi(){
+  var si=aRichiesta() && !locked && isFull();
+  $('leggiRiga').classList.toggle('hide',!si);
+  if(!si) return;
+  var qui=!!inLettura && inLettura===curKey;
+  $('leggiBtn').disabled=!!inLettura;
+  $('leggiBtn').textContent = qui ? 'Sto leggendo…' : 'Leggi da Passepartout';
+  var t=esitoDi[curKey]||'';
+  $('leggiMsg').textContent=t; $('leggiMsg').classList.toggle('hide',!t || qui);
+}
+function leggiAdesso(){
+  if(!aRichiesta() || locked || !isFull() || inLettura || caricando) return;
+  inLettura=curKey; delete esitoDi[curKey];
+  clearTimeout(lettT);
+  lettT=setTimeout(function(){
+    if(!inLettura) return;
+    esitoDi[inLettura]='Nessuna risposta: riprova, oppure scrivi il numero a mano.';
+    inLettura=null; renderLeggi(); renderOra();
+  },45000);
+  renderLeggi(); renderOra();
+  window.quadraHost.leggiOra();
+}
+function riceviEsito(e){
+  var k=inLettura; inLettura=null; clearTimeout(lettT);
+  /* se nel frattempo si è cambiata schermata, il numero non si scrive altrove */
+  if(!e || !k || k!==curKey || caricando || locked || !isFull()){ renderLeggi(); renderOra(); return; }
+  var msg='';
+  if(e.motivo) msg=e.motivo+'.';
+  else if(!(e.totale>0)) msg='Il totale su Passepartout è zero.';
+  else if(e.data!==date)
+    msg='Su Passepartout è aperta la chiusura del '+e.data.slice(8)+'/'+e.data.slice(5,7)+
+        ', qui stai chiudendo il '+date.slice(8)+'/'+date.slice(5,7)+'.';
+  else if(turno==='sera' && refPranzo && typeof refPranzo.corr==='number' && e.totale<=refPranzo.corr+0.005)
+    msg='Il totale su Passepartout è ancora quello del pranzo: premi «Aggiorna statistiche» e rileggi.';
+  if(msg) esitoDi[k]=msg;
+  else {
+    delete esitoDi[k]; delete corrMano[k];          /* chi preme il tasto vuole il numero di Passepartout */
+    segnaLettura(e, true);
+    corrLetto[k]={v:$('fCorr').value, ora:pspDi[k].ora, secondi:e.secondi};
+  }
+  recalc(); renderLeggi();
+}
+$('leggiBtn').onclick=leggiAdesso;
 
 /* ============ confronto con i numeri di Passepartout ============
    Contanti che Passepartout si aspetta = incassato meno i pagamenti non in cassa.
@@ -1419,7 +1486,8 @@ function renderPsp(){
 }
 function hintCorr(){
   var a=corrLetto[curKey];
-  $('corrHint').textContent = (a && a.v===$('fCorr').value) ? 'letto da Passepartout alle '+a.ora+', controlla'
+  $('corrHint').textContent = (a && a.v===$('fCorr').value) ? 'letto da Passepartout alle '+a.ora+
+      (typeof a.secondi==='number' ? ' in '+Math.max(1,Math.round(a.secondi))+' s' : '')+', controlla'
     : 'Passepartout → Chiusura giornaliera → Totale incassato';
 }
 
@@ -1439,6 +1507,7 @@ function oraStato(){
     return {t:'Giornata chiusa ✓', c:'ok'};
   }
   if(cassa==='bar' && !barInUso) return null;
+  if(pranzoPresto()) return {t:'La chiusura pranzo si fa dalle 17:30', c:'warn', s:'Prima di quell\'ora non si salva.'};
   if(fondoErr) return {t:'Aspetta: sto leggendo il fondo di ieri', c:'warn'};
   if(turno==='sera' && !refPranzo) return {t:'Prima salva il pranzo', va:'pranzo', c:'warn'};
   if(full && conBar && !barCheck) return {t:'Prima salva il bar', va:'bar', c:'warn'};
@@ -1447,6 +1516,11 @@ function oraStato(){
     var sera=(turno==='sera');
     /* i pagamenti dopo mezzanotte appartengono alla serata appena finita */
     var notte = sera ? ' Conta anche quelli dopo mezzanotte.' : ' Togli quelli di stanotte dopo mezzanotte.';
+    if($('fCorr').value==='' && aRichiesta()){
+      if(inLettura===curKey) return {t:'Sto leggendo da Passepartout…', s:'Pochi secondi.'};
+      return {t:'Leggi i corrispettivi', va:'leggi', c: esitoDi[curKey]?'warn':undefined,
+              s: esitoDi[curKey] || 'Apri la Chiusura giornaliera su Passepartout, poi premi qui.'};
+    }
     if($('fCorr').value==='' && lettore() && !corrMano[curKey])
       return {t:'Apri la Chiusura giornaliera', va:'corr', c: letturaNota?'warn':undefined,
               s: letturaNota || 'Su Passepartout: il totale lo scrive Quadra. Se non compare, scrivilo tu.'};
@@ -1489,7 +1563,7 @@ function oraStato(){
   return null;
 }
 function renderOra(){
-  hintCorr(); chiediLettura();
+  hintCorr(); chiediLettura(); renderLeggi();
   var o=oraStato(), b=$('ora');
   oraVai=o?o.va||null:null;
   b.className='ora'+(o?(o.c?' '+o.c:''):' hide');
@@ -1513,6 +1587,7 @@ $('ora').onclick=function(){
   else if(oraVai==='bar'){ cassa='bar'; load(); }
   else if(oraVai==='principale'){ cassa='principale'; load(); }
   else if(oraVai==='conta') oraMostra('cConta');
+  else if(oraVai==='leggi') leggiAdesso();
   else if(oraVai==='corr') oraMostra('cIncassi','fCorr');
   else if(oraVai==='pos') oraMostra('cIncassi','fPos');
   else if(oraVai==='altri') oraMostra('cIncassi','fAltri');
@@ -1603,7 +1678,10 @@ function recalc(){
   $('fNota').placeholder = (full && ready && diff<-0.005) ? 'Scrivi il tuo nome e cosa hai controllato'
                                                           : 'Nota o motivazione (facoltativa)';
   $('sLbl').textContent=soglia;
-  $('save').disabled = locked || !ready || (needNote && !$('fNota').value.trim());
+  var presto = !locked && pranzoPresto();
+  $('save').dataset.presto = presto?'1':'';
+  if(!locked) $('save').textContent = presto?'Si salva dalle 17:30':'Salva check';
+  $('save').disabled = locked || presto || !ready || (needNote && !$('fNota').value.trim());
 
   calc={contatoP:contatoP,contatoB:contatoB,contato:contatoTot,
         fondoP:fondoP,fondoB:fondoB,corr:corr,pos:pos,altri:altri,mance:manceEff,
@@ -2289,7 +2367,7 @@ async function addHist(entry){
   await store.set('hist',JSON.stringify(hist));
 }
 async function doSave(){
-  if(locked)return;
+  if(locked || pranzoPresto())return;
   var me = fbAuth.currentUser ? (fbAuth.currentUser.email||'') : '';
   var p={ qty:qty, contato:calc.contatoP, nota:$('fNota').value.trim(), by:me, ts:Date.now() };
   if(!calc.full && turno==='sera'){
@@ -2901,6 +2979,7 @@ $('fCorr').oninput=function(){
   else corrMano[curKey]=true;
   recalc();
 };
+if(aRichiesta()) window.quadraHost.onEsito(riceviEsito);
 if(lettore()){
   window.quadraHost.onLetto(riceviLettura);
   setInterval(chiediLettura,15000);
@@ -3030,21 +3109,21 @@ function guidaVoci(){
   var blocco=['Conta i soldi nel cassetto','Premi Verifica','Non torna? Scrivi una nota','Premi Salva e sblocca'];
   var pranzo=['Conta i soldi: scrivi solo quanti pezzi'], sera=['Conta i soldi nel cassetto'];
   if(capo){
-    pranzo.push('Corrispettivi: Passepartout, Chiusura giornaliera','POS: dal terminale, sezione vendite',
+    pranzo.push(aRichiesta()?'Corrispettivi: apri la Chiusura giornaliera su Passepartout, poi premi Leggi':'Corrispettivi: Passepartout, Chiusura giornaliera','POS: dal terminale, sezione vendite',
                 'Altri: Satispay, buoni pasto, bonifici','Segna le spese, se ce ne sono');
     sera.push('Scrivi gli incassi di tutto il giorno','Segna le spese, se ce ne sono');
   }
   pranzo.push('Premi Salva check');
   sera.push('Togli quello che dice Preleva','Fondo basso? Premi Proponi i tagli','Premi Salva check');
-  var salva=['Manca il pranzo? Salva prima quello'];
+  var salva=['Pranzo? Si salva dalle 17:30','Sera: manca il pranzo? Salva prima quello'];
   if(capo && bar) salva.push('Manca il bar? Salva prima il bar');
   if(capo) salva.push('Differenza rossa? Scrivi una nota','Corrispettivi vuoti? Scrivi il numero, anche 0');
   else salva.push('Conta almeno un taglio');
 
   var v=[];
   v.push({g:'La tua giornata',k:'m',w:'10:30',t:'Conta il cassetto',p:blocco,n:'Si salta solo col PIN del titolare'});
-  v.push({k:'p',w:'Pranzo',t:'Chiudi il pranzo',p:pranzo,n:(capo&&bar)?'Prima si salva il bar':''});
-  v.push({k:'m2',w:'17:45',t:'Ricontrolla il cassetto',p:blocco,n:'Prima salva il pranzo'});
+  v.push({k:'p',w:'Pranzo',t:'Chiudi il pranzo',p:pranzo,n:'Si salva dalle 17:30'+((capo&&bar)?', dopo il bar':'')});
+  v.push({k:'m2',w:'17:45',t:'Ricontrolla il cassetto',p:blocco,n:'Parte solo dopo la chiusura del pranzo'});
   v.push({k:'s',w:'Sera',t:'Chiudi la giornata',p:sera,n:capo?'POS e Satispay dopo mezzanotte sono di stasera':''});
   v.push({g:'Quando serve',k:'t',t:'Mancia col POS',p:['Premi ＋ Mancia POS','Scrivi solo l\'importo'],n:'Se non la segni, i conti non tornano'});
   if(capo) v.push({k:'u',t:'Spesa o acconto',p:['Spesa: ＋ Uscita e scrivi per cosa','Anticipo: ＋ Acconto e scegli il nome'],n:'Segnale tutte, anche di pochi euro'});
@@ -3125,6 +3204,7 @@ function hhmm(ts){ return new Date(ts).toLocaleTimeString('it-IT',{hour:'2-digit
    riconteggiato. Il blocco si toglie solo con il PIN del titolare.   */
 var APERTURA_MIN=10*60+30;      /* le 10:30, in minuti dalla mezzanotte */
 var POMERIGGIO_MIN=17*60+45;    /* le 17:45: controllo prima del servizio serale */
+var PRANZO_MIN=17*60+30;        /* la chiusura del pranzo si salva solo dalle 17:30 */
 var aprKind='apertura';         /* quale conteggio è a schermo: 'apertura' o 'pomeriggio' */
 var aprQty={}, aprStep=1, aprCassa=null, aprDay=null, aprRef=null, aprRefErr=false, aprChecking=false, aprSaving=false;
 
@@ -3164,12 +3244,49 @@ async function aprDue(c,d,mins){
   if(pomGiaContato===c+d || aprInHist(c,d,'pomeriggio') || aprInHist(c,d,'sera')) return null;
   if(await aprDoc(c,d,'pomeriggio')) return null;
   if(await aprDoc(c,d,'sera')) return null;
-  if(await aprDoc(c,d,'pranzo')) return 'pomeriggio';
-  var ap=await aprDoc(c,d,'apertura');
-  if(!ap) return 'apertura';        /* niente pranzo e mai contato: vale il confronto con ieri sera */
-  if(ap.ts && minutiDi(ap.ts)>=POMERIGGIO_MIN){ pomGiaContato=c+d; return null; }   /* appena contato: non si richiede due volte */
-  return 'pomeriggio';
+  /* il conteggio delle 17:45 parte solo a chiusura del pranzo fatta */
+  if(await pranzoFatto(c,d)) return 'pomeriggio';
+  if(!(await aprDoc(c,d,'apertura'))) return 'apertura';   /* cassa mai contata oggi */
+  return null;
 }
+async function pranzoFatto(c,d){
+  var p=await aprDoc(c,d,'pranzo');
+  return !!p && !p.riaperto;                    /* sbloccato = di nuovo da fare */
+}
+function pranzoPresto(){
+  if(turno!=='pranzo') return false;
+  var d=today();
+  return date>d || (date===d && minutiDi(Date.now())<PRANZO_MIN);
+}
+/* alle 17:30: Quadra viene davanti con un promemoria, senza bloccare il resto */
+var avvMostrato='', avvInCorso=false;
+function hostAvvisa(){ try{ if(window.quadraHost && window.quadraHost.avvisa) window.quadraHost.avvisa(); }catch(e){} }
+async function checkPranzo(){
+  if($('save').dataset.presto==='1' && !pranzoPresto()) recalc();     /* scattate le 17:30 */
+  if(!fbAuth.currentUser || avvInCorso) return;
+  var c=deviceCassa(), d=today(), box=$('avvPranzo');
+  if(!c || (c==='bar' && !barInUso) || minutiDi(Date.now())<PRANZO_MIN || !$('apr').classList.contains('hide')){
+    box.classList.add('hide'); return;
+  }
+  avvInCorso=true;
+  try{
+    var visto=false; try{ visto=localStorage.getItem('quadra:avvisoPranzo')===d+c; }catch(e){}
+    if(visto || aprInHist(c,d,'sera') || await pranzoFatto(c,d) || await aprDoc(c,d,'sera')){ box.classList.add('hide'); return; }
+    if(!$('apr').classList.contains('hide')) return;
+    box.dataset.c=c;
+    $('avvSub').textContent=CASSE[c].nome+' · '+fmtD(d);
+    box.classList.remove('hide');
+    if(avvMostrato!==d+c){ avvMostrato=d+c; hostAvvisa(); }
+  } finally { avvInCorso=false; }
+}
+$('avvOk').onclick=function(){
+  var c=$('avvPranzo').dataset.c;
+  try{ localStorage.setItem('quadra:avvisoPranzo',today()+c); }catch(e){}
+  ['avvPranzo','archive','viewSet','guide','persone','accArc','uscArc','aprDet','mancia','manArc','confirmSave']
+    .forEach(function(id){ var e=$(id); if(e) e.classList.add('hide'); });
+  cassa=c; turno='pranzo'; date=today(); gStep=0; load();
+  window.scrollTo(0,0);
+};
 /* nel programma per PC il blocco porta la finestra in primo piano; nel browser non fa nulla */
 function hostBlock(v){ try{ if(window.quadraHost && window.quadraHost.block) window.quadraHost.block(!!v); }catch(e){} }
 function hideApr(){
@@ -3234,6 +3351,7 @@ async function showApr(c,d,kind){
                          : 'Il confronto con ieri sera lo fa l\'app dopo.');
   $('aprNota').value=''; $('aprErr').textContent='';
   buildAprGrid(); renderApr();
+  $('avvPranzo').classList.add('hide');      /* il conteggio bloccante ha la precedenza */
   $('apr').classList.remove('hide');
   document.body.classList.add('aprlock');
   hostBlock(true);
@@ -3459,12 +3577,16 @@ function aprRetryRef(c,d,kind){
 }
 function startAperturaWatch(){
   checkApertura();
-  if(!aprTimer) aprTimer=setInterval(checkApertura,30000);
+  if(!aprTimer){
+    aprTimer=setInterval(checkApertura,30000);
+    setInterval(checkPranzo,10000);
+  }
+  checkPranzo();
   /* segnale di vita per il programma PC: se la pagina smette di rispondere, il blocco cade da solo */
   setInterval(function(){ if(!$('apr').classList.contains('hide')) hostBlock(true); },5000);
 }
-document.addEventListener('visibilitychange',function(){ if(!document.hidden) checkApertura(); });
-window.addEventListener('focus',function(){ checkApertura(); });
+document.addEventListener('visibilitychange',function(){ if(!document.hidden){ checkApertura(); checkPranzo(); } });
+window.addEventListener('focus',function(){ checkApertura(); checkPranzo(); });
 
 /* scelta della cassa per questo dispositivo, dentro ⚙ */
 function renderDevSet(){
@@ -3476,11 +3598,11 @@ function renderDevSet(){
   });
   $('vsDevDesc').textContent = cur==='none'
     ? 'Nessun blocco su questo dispositivo (adatto al telefono del titolare).'
-    : 'Alle 10:30 e alle 17:45 questo dispositivo chiede il conteggio della '+CASSE[cur].nome.toLowerCase()+
+    : 'Alle 17:30 ricorda la chiusura del pranzo. Alle 10:30 e alle 17:45 chiede il conteggio della '+CASSE[cur].nome.toLowerCase()+
       ' e non si usa finché non è fatto. Si salta solo con il PIN del titolare'+(pinData?'.':' — che non è ancora impostato.');
 }
 Array.prototype.forEach.call(document.querySelectorAll('#vsDevSeg button'),function(b){
-  b.onclick=function(){ setDevice(b.dataset.v); renderDevSet(); checkApertura(); };
+  b.onclick=function(){ setDevice(b.dataset.v); renderDevSet(); checkApertura(); checkPranzo(); };
 });
 
 /* ===================== cassa bar in uso ===================== */
