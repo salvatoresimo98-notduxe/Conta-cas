@@ -559,6 +559,15 @@ body.aprlock{overflow:hidden;}
         <div class="tgl" id="vsTagliBtns"></div>
         <div class="vsd">Quelli spenti non compaiono nei conteggi. Vale su tutti i dispositivi.</div>
       </div>
+      <div id="vsSoglia">
+        <div class="vsl" style="margin-top:18px">Soglia della nota obbligatoria (€)</div>
+        <div class="pinbtns">
+          <input type="number" id="fSoglia" value="5" step="0.5" min="0" inputmode="decimal" aria-label="Soglia in euro"
+            style="width:96px;height:38px;text-align:center;font:inherit;border:1px solid var(--rule);border-radius:9px;background:var(--card)">
+          <button id="soSalva">Cambia soglia</button>
+        </div>
+        <div class="vsd" id="soMsg"></div>
+      </div>
       <div id="vsPin">
         <div class="vsl" style="margin-top:18px">Protezione storici</div>
         <div class="vsd" id="pinState" style="margin:0 0 9px"></div>
@@ -791,6 +800,7 @@ body.aprlock{overflow:hidden;}
 
 <div class="wrap">
 <button type="button" id="backArc" class="backarc hide">‹ Torna allo storico</button>
+<div class="fondowarn hide" id="mancaWarn"></div>
 <div id="gnav" class="hide">
   <div class="gprog" id="gProg"></div>
   <div class="gtit" id="gTit"></div>
@@ -964,6 +974,11 @@ body.aprlock{overflow:hidden;}
       <div class="msg" id="shareMsg" style="margin-top:8px"></div>
     </div>
 
+    <div class="card hide" id="cVersioni">
+      <div class="chead"><h2>Versioni precedenti</h2><span class="hint">prima delle correzioni</span></div>
+      <div id="verBody"></div>
+    </div>
+
   </div>
 </div>
 
@@ -984,8 +999,7 @@ body.aprlock{overflow:hidden;}
 </div>
 
 <div class="foot">
-  Soglia scostamento: € <input type="number" id="fSoglia" value="5" step="0.5">
-  <div id="appVer" style="margin-top:8px;font-weight:800">Quadra — versione v2.2</div>
+  <div id="appVer" style="font-weight:800">Quadra — versione v2.3</div>
 </div>
 </div>
 
@@ -995,7 +1009,7 @@ import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, setPe
   from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
          doc, getDoc, setDoc, deleteDoc, collection, onSnapshot, getDocs,
-         query, orderBy, limit, startAt, endAt }
+         query, orderBy, limit, startAt, endAt, serverTimestamp, getDocFromServer }
   from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js';
 
 const firebaseConfig = {
@@ -1018,6 +1032,48 @@ const fbDb = initializeFirestore(fbApp, {
 (function(){
 'use strict';
 var $ = function(id){ return document.getElementById(id); };
+
+/* ===================== ora vera ===================== */
+/* L'ora non si prende dall'orologio del dispositivo, che chiunque può spostare: la dà il
+   server di Firebase. Tra un controllo e l'altro si conta il tempo passato in due modi
+   (orologio interno e orologio del dispositivo) e vale il più avanti: spostare indietro
+   l'orologio non serve, e dopo una sospensione l'ora resta giusta.
+   Senza rete dall'avvio non si va comunque prima dell'ultima ora vera conosciuta. */
+var oraBase=null, oraInCorso=false, oraMinima=0;
+try{ oraMinima=parseInt(localStorage.getItem('quadra:ora'),10)||0; }catch(e){}
+function adessoMs(){
+  if(!oraBase) return Math.max(Date.now(),oraMinima);
+  return Math.round(oraBase.srv+Math.max(performance.now()-oraBase.perf, Date.now()-oraBase.disp));
+}
+async function sincronizzaOra(){
+  if(oraInCorso || !fbAuth.currentUser || navigator.onLine===false) return;
+  oraInCorso=true;
+  try{
+    var r=doc(fbDb,'kv','orologio'), p0=performance.now(), d0=Date.now();
+    var ok=await withTimeout(setDoc(r,{v:'',ts:serverTimestamp()}).then(function(){ return true; }),8000,false);
+    if(!ok) return;
+    var mezzo=(performance.now()-p0)/2;
+    var d=await withTimeout(getDocFromServer(r),8000,null);
+    var t=d && d.exists() && d.data().ts && d.data().ts.toMillis ? d.data().ts.toMillis() : 0;
+    if(!t) return;
+    oraBase={srv:t, perf:p0+mezzo, disp:d0+mezzo, letta:performance.now()};
+    oraMinima=t; try{ localStorage.setItem('quadra:ora',String(t)); }catch(e){}
+  }catch(e){ /* senza rete si riprova più tardi */ }
+  finally{ oraInCorso=false; }
+}
+/* si ricontrolla ogni 15 minuti, o subito se i due orologi non vanno più insieme */
+function controllaOra(){
+  if(!oraBase){ sincronizzaOra(); return; }
+  var salto=Math.abs((performance.now()-oraBase.perf)-(Date.now()-oraBase.disp));
+  if(salto>60000 || performance.now()-oraBase.letta>15*60*1000) sincronizzaOra();
+}
+/* giorno e minuti sempre con l'ora italiana, qualunque fuso abbia il dispositivo */
+var fmtRoma=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Rome',hourCycle:'h23',
+  year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+function roma(ms){
+  var o={}; fmtRoma.formatToParts(new Date(ms)).forEach(function(p){ o[p.type]=p.value; });
+  return {d:o.year+'-'+o.month+'-'+o.day, min:(parseInt(o.hour,10)%24)*60+parseInt(o.minute,10)};
+}
 
 /* ===================== configurazione ===================== */
 var CASSE = {
@@ -1089,7 +1145,7 @@ var store={
   },
   set:async function(k,v){
     try{ await setDoc(doc(fbDb,'kv',docId(k)),
-          {v:v, ts:Date.now(), by:(fbAuth.currentUser?fbAuth.currentUser.email:'')}); return true; }
+          {v:v, ts:adessoMs(), by:(fbAuth.currentUser?fbAuth.currentUser.email:'')}); return true; }
     catch(e){ return false; }
   },
   del:async function(k){
@@ -1141,14 +1197,19 @@ async function readFondo(c){
 }
 
 /* ===================== utility ===================== */
-function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function today(){ return roma(adessoMs()).d; }
+/* i testi scritti da qualcuno restano testo, non diventano mai codice della pagina */
+function esc(t){
+  return String(t===null||t===undefined?'':t).replace(/[&<>"']/g,function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; });
+}
 function shift(s,n){var p=s.split('-').map(Number);var t=new Date(p[0],p[1]-1,p[2]);t.setDate(t.getDate()+n);
   return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');}
 function fmtD(s){var p=s.split('-').map(Number);
   return new Date(p[0],p[1]-1,p[2]).toLocaleDateString('it-IT',{weekday:'short',day:'numeric',month:'long'});}
 function num(v){var x=parseFloat(v);return isNaN(x)?0:x;}
 function r2(x){return Math.round(x*100)/100;}
-function eur(v){return '€ '+(v||0).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function eur(v){return '€ '+num(v).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2});}
 function sgn(v){return (v>0?'+':v<0?'−':'')+eur(Math.abs(v));}
 function dLab(v){return v>=1? v+' €' : (v.toFixed(2).replace('.',',')+' €');}
 function key(c,d,t){return 'chk:'+c+':'+d+':'+t;}
@@ -1283,7 +1344,7 @@ function renderUscite(){
       var names=persone.slice();
       if(u.motivo && names.indexOf(u.motivo)<0) names.push(u.motivo);
       sel.innerHTML='<option value="">— scegli —</option>'+names.map(function(n){
-        return '<option'+(n===u.motivo?' selected':'')+'>'+n+'</option>'; }).join('');
+        return '<option'+(n===u.motivo?' selected':'')+'>'+esc(n)+'</option>'; }).join('');
       sel.onchange=function(){ u.motivo=sel.value; };
       var pb=document.createElement('button'); pb.className='perbtn'; pb.textContent='＋';
       pb.title='Gestisci persone';
@@ -1308,7 +1369,8 @@ function renderUscite(){
 /* ============ elenco persone ============ */
 async function loadPersone(){
   var raw=await store.get('dipendenti');
-  if(raw){ try{ persone=JSON.parse(raw)||[]; }catch(e){ persone=[]; } }
+  if(raw){ try{ persone=JSON.parse(raw); }catch(e){ persone=[]; } }
+  persone = Array.isArray(persone) ? persone.filter(function(n){ return typeof n==='string' && n; }) : [];
 }
 async function savePersone(){ await store.set('dipendenti',JSON.stringify(persone)); }
 function renderPersone(){
@@ -1620,7 +1682,7 @@ function recalc(){
     $('tBar').textContent = barCheck ? eur(contatoB) : '—';
     $('tBar').className = 'v'+(barCheck?'':' na');
     $('tBarK').innerHTML = barCheck
-      ? 'Cassa bar<small>contata da '+(barCheck.by||'—')+'</small>'
+      ? 'Cassa bar<small>contata da '+esc(barCheck.by||'—')+'</small>'
       : 'Cassa bar<small>conteggio non ancora registrato</small>';
     $('tTot').textContent=eur(contatoTot);
   } else { $('cTotale').classList.add('hide'); }
@@ -1770,7 +1832,7 @@ function renderInteg(till, ch, boxId, donorCh){
   h+='<button class="iauto">Proponi i tagli</button>';
   h+='<div class="igrid">';
   integTagli().forEach(function(d){
-    var q=st.qty[d]||0;
+    var q=num(st.qty[d]);
     h+='<div class="icell'+(q?' on':'')+'"><button data-d="'+d+'" data-o="-">−</button>'+
        '<span class="il">'+dLab(d)+'</span>'+
        '<span class="iq">'+q+'</span>'+
@@ -2137,30 +2199,63 @@ function setLocked(v){
   locked=v;
   document.body.classList.toggle('locked',v);
   $('lockB').innerHTML = v
-    ? '<span class="badge">Salvato</span>'+(savedBy?' <span class="byline">da '+String(savedBy).split('@')[0]+'</span>':'')
+    ? '<span class="badge">Salvato</span>'+(savedBy?' <span class="byline">da '+whoName(savedBy)+'</span>':'')
     : '';
   $('unlock').classList.toggle('hide',!v);
   $('save').textContent = v?'Check salvato':'Salva check';
   if(v) $('save').disabled=true;
 }
 var savedDoc=null;              /* il check salvato della schermata aperta */
-$('unlock').onclick=function(){
+$('unlock').onclick=async function(){
+  var k=curKey;
+  if(!(await requirePin('Sblocca il check','Serve il PIN del titolare'))) return;
+  if(k!==curKey || !locked) return;
   if(!confirm('Sbloccare il check per correggerlo? Torna da fare finché non lo risalvi.'))return;
   setLocked(false); formSnap=contaSnap();
   riapri(cassa,date,turno);
-  renderDone(); renderPrefill(); recalc(); hideShare();
+  renderDone(); renderPrefill(); recalc(); hideShare(); renderVersioni();
   gStep=0; renderGuided();
   $('msg').textContent='Check sbloccato — ricordati di risalvare.';
 };
 /* lo sblocco va registrato: deve valere anche riaprendo l'app e sugli altri dispositivi */
 function riapri(c,d,t){
-  if(savedDoc){ savedDoc.riaperto=true; store.set(key(c,d,t),JSON.stringify(savedDoc)); }
+  if(savedDoc){ archivia(key(c,d,t),savedDoc); savedDoc.riaperto=true; store.set(key(c,d,t),JSON.stringify(savedDoc)); }
   for(var i=0;i<hist.length;i++){
     if(hist[i].c===c && hist[i].d===d && hist[i].t===t){
       hist[i].aperto=true; store.set('hist',JSON.stringify(hist)); break;
     }
   }
   renderHist();
+}
+
+/* ===================== versioni precedenti =====================
+   Prima di cambiare un check chiuso se ne tiene una copia intera (ver_…), e nel check
+   nuovo resta il riassunto di quelli vecchi: una correzione si vede sempre.           */
+var docVivo=null;               /* {id, v}: ultimo check visto nel database per la schermata aperta */
+function archivia(k,e){
+  if(!e || !e.ts || e.riaperto) return;          /* già copiato quando è stato sbloccato */
+  store.set('ver:'+k+':'+Math.round(e.ts),JSON.stringify(e));
+}
+/* il check che sta per essere sostituito: quello sbloccato, o uno salvato intanto da un altro dispositivo */
+function daSostituire(k){
+  var vivo=null;
+  if(docVivo && docVivo.id===docId(k)){ try{ vivo=JSON.parse(docVivo.v); }catch(e){} }
+  return (vivo && (!savedDoc || (vivo.ts||0)>(savedDoc.ts||0))) ? vivo : savedDoc;
+}
+function riassunto(e){
+  return {ts:e.ts, by:e.by||'', contato:(typeof e.contatoTot==='number')?e.contatoTot:e.contato,
+          diff:(typeof e.diff==='number')?e.diff:null, corr:e.corr, pos:e.pos, altri:e.altri, uTot:e.uTot, nota:e.nota||''};
+}
+function renderVersioni(){
+  var l=(locked && savedDoc && Array.isArray(savedDoc.prima)) ? savedDoc.prima : [];
+  $('cVersioni').classList.toggle('hide',!l.length);
+  $('verBody').innerHTML=l.map(function(e){
+    var g=new Date(e.ts).toLocaleDateString('it-IT',{day:'numeric',month:'short'}), full=typeof e.diff==='number';
+    return '<div class="row"><span class="k">'+g+', '+hhmm(e.ts)+(e.by?' · '+whoName(e.by):'')+
+      '<small>contato '+eur(e.contato)+(full?' · corrispettivi '+eur(e.corr)+' · POS '+eur(e.pos)+' · altri '+eur(e.altri)+' · uscite '+eur(e.uTot):'')+
+      (e.nota?'<br>Nota: '+esc(e.nota):'')+'</small></span>'+
+      (full?'<span class="v '+(Math.abs(e.diff)<0.005?'ok':'bad')+'">'+(Math.abs(e.diff)<0.005?'✓':sgn(e.diff))+'</span>':'')+'</div>';
+  }).join('');
 }
 
 /* ===================== bozze in memoria ===================== */
@@ -2311,6 +2406,7 @@ async function load(){
   buildGrid(); renderPrefill(); renderUscite(); renderPromemoria(); renderDone(); recalc();
   renderFondoWarn(); if(fondoErr) scheduleFondoRetry();
   if(locked) showShare(); else hideShare();
+  renderVersioni();
   gStep = locked ? 99 : 0;
   renderGuided();
   if(liveHist) watchCurrent();
@@ -2358,6 +2454,14 @@ function scheduleFondoRetry(){
 window.addEventListener('online',function(){ if(fondoErr) scheduleFondoRetry(); });
 
 /* ===================== salvataggio ===================== */
+/* una riga rovinata nello storico si salta: non deve impedire all'app di partire */
+function leggiHist(raw){
+  var a=JSON.parse(raw);
+  return !Array.isArray(a) ? [] : a.filter(function(h){
+    return h && Object.prototype.hasOwnProperty.call(CASSE,h.c) && /^\d{4}-\d{2}-\d{2}$/.test(h.d) &&
+           ['pranzo','sera','apertura','pomeriggio'].indexOf(h.t)>=0;
+  });
+}
 var TRANK={sera:0,pomeriggio:1,pranzo:2,apertura:3};     /* dentro lo stesso giorno: dal più recente */
 async function addHist(entry){
   hist=hist.filter(function(h){ return !(h.c===entry.c&&h.d===entry.d&&h.t===entry.t); });
@@ -2369,7 +2473,7 @@ async function addHist(entry){
 async function doSave(){
   if(locked || pranzoPresto())return;
   var me = fbAuth.currentUser ? (fbAuth.currentUser.email||'') : '';
-  var p={ qty:qty, contato:calc.contatoP, nota:$('fNota').value.trim(), by:me, ts:Date.now() };
+  var p={ qty:qty, contato:calc.contatoP, nota:$('fNota').value.trim(), by:me, ts:adessoMs() };
   if(!calc.full && turno==='sera'){
     p.keep=chiusura.keep; p.keepTot=chiusura.keepTot;
     p.takeTot=chiusura.takeTot; p.target=targetOverride; p.integ=integ;
@@ -2393,6 +2497,11 @@ async function doSave(){
      il fondo non resta indietro in attesa che il server confermi il check. */
   var sc=cassa, sd=date, st=turno, sk=curKey;
   $('save').disabled=true;
+  var vecchio=daSostituire(key(sc,sd,st));
+  if(vecchio && vecchio.ts){
+    archivia(key(sc,sd,st),vecchio);
+    p.prima=(Array.isArray(vecchio.prima)?vecchio.prima:[]).concat([riassunto(vecchio)]);
+  }
   var wCheck=store.set(key(sc,sd,st),JSON.stringify(p));
   var wFondo=[];
 
@@ -2418,7 +2527,7 @@ async function doSave(){
   }
 
   var wHist=addHist({c:sc,d:sd,t:st,diff:calc.full?calc.diff:null,
-             contato:calc.full?calc.contato:calc.contatoP, by:me});
+             contato:calc.full?calc.contato:calc.contatoP, by:me, mod:p.prima?p.prima.length:undefined});
 
   var esito=await withTimeout(Promise.all([wCheck, Promise.all(wFondo)]),5000,null);
   if(esito && !esito[0]){
@@ -2437,7 +2546,7 @@ async function doSave(){
   setLocked(true); renderPrefill(); renderDone();
   $('msg').textContent = fondoKo ? 'Check salvato, ma il fondo non si è registrato: riapri l\'app e controlla.'
     : esito ? 'Check salvato.' : 'Check salvato su questo dispositivo: si sincronizza appena torna la connessione.';
-  showShare(); renderHist();
+  showShare(); renderHist(); renderVersioni();
   gStep=99; renderGuided();
 };
 
@@ -2482,7 +2591,7 @@ function applyView(){
 /* ===================== vista guidata =====================
    Stessi dati, stessi calcoli, stessa pagina: cambia solo che le
    sezioni vengono mostrate un passo alla volta.                   */
-var STEP_ELS=['cConta','cPromemoria','cIncassi','cUscite','cTotale','verd','cPsp','cConfronto','cChiusura','cNota','cActs','cShare'];
+var STEP_ELS=['cConta','cPromemoria','cIncassi','cUscite','cTotale','verd','cPsp','cConfronto','cChiusura','cNota','cActs','cShare','cVersioni'];
 function vis(id){ var e=$(id); return e && !e.classList.contains('hide'); }
 
 function guidedSteps(){
@@ -2492,7 +2601,7 @@ function guidedSteps(){
   if(vis('cUscite'))  st.push({t:'Uscite e acconti', s:'Soldi usciti dal cassetto senza una vendita', els:['cUscite']});
   var ver=['cTotale','cPsp','cConfronto','cChiusura'].filter(vis);
   if(ver.length) st.push({t:'Verifica', s:'Controlla i numeri prima di chiudere', els:ver});
-  st.push({t:'Risultato e salvataggio', s:'Se serve, aggiungi una nota', els:['verd','cNota','cActs','cShare']});
+  st.push({t:'Risultato e salvataggio', s:'Se serve, aggiungi una nota', els:['verd','cNota','cActs','cShare','cVersioni']});
   return st;
 }
 
@@ -2532,7 +2641,16 @@ $('gFwd').onclick=function(){ gStep++; renderGuided(); window.scrollTo({top:0,be
    Il PIN non è mai salvato in chiaro: si conserva solo l'impronta
    (SHA-256 con un sale casuale), sincronizzata tra i dispositivi.
    È un blocco dell'interfaccia: ferma chi prende il tablet in mano. */
-var pinData=null, pinFails=0, pinLockUntil=0;
+var pinData=null, pinErr=false, pinFails=0, pinLockUntil=0;
+var PIN_KO='Non riesco a leggere il PIN: controlla la connessione e riprova.';
+/* errori e attesa restano anche ricaricando la pagina */
+function leggiTentativi(){
+  try{ var o=JSON.parse(localStorage.getItem('quadra:pinko'))||{};
+       pinFails=o.n||0; pinLockUntil=Math.min(o.fino||0, adessoMs()+30000); }catch(e){}
+}
+function salvaTentativi(){
+  try{ localStorage.setItem('quadra:pinko',JSON.stringify({n:pinFails,fino:pinLockUntil})); }catch(e){}
+}
 
 async function sha256(txt){
   var buf=new TextEncoder().encode(txt);
@@ -2545,9 +2663,13 @@ function newSalt(){
   return Array.prototype.map.call(a,function(b){ return ('0'+b.toString(16)).slice(-2); }).join('');
 }
 async function loadPin(){
-  var raw=await store.get('pin');
-  pinData=null;
-  if(raw){ try{ var o=JSON.parse(raw); if(o && o.hash && o.salt) pinData=o; }catch(e){} }
+  /* "non riesco a leggerlo" non vuol dire "non c'è": nel dubbio si resta chiusi */
+  var r=await readDocSafe('pin',2,400);
+  pinData=null; pinErr=!r.ok;
+  if(r.v){
+    try{ var o=JSON.parse(r.v); if(o && o.hash && o.salt) pinData=o; }catch(e){}
+    if(!pinData) pinErr=true;
+  }
 }
 async function pinMatches(v){
   if(!pinData) return false;
@@ -2579,22 +2701,26 @@ $('pinIn').onkeydown=function(e){ if(e.key==='Enter') $('pinOk').click(); };
 /* chiede il PIN se impostato: ogni volta, senza tenere niente sbloccato */
 async function requirePin(title,sub){
   await loadPin();
-  if(!pinData) return true;
+  if(!pinData && !pinErr) return true;
+  leggiTentativi();
   var err='';
   while(true){
-    if(Date.now()<pinLockUntil){
-      err='Troppi tentativi. Riprova tra '+Math.ceil((pinLockUntil-Date.now())/1000)+' secondi.';
+    if(pinErr) err=PIN_KO;
+    else if(adessoMs()<pinLockUntil){
+      err='Troppi tentativi. Riprova tra '+Math.ceil((pinLockUntil-adessoMs())/1000)+' secondi.';
     }
     var v=await askPin(title||'Storico protetto',sub||'Inserisci il PIN',err);
     if(v===null) return false;
-    if(Date.now()<pinLockUntil){ continue; }
+    if(pinErr){ await loadPin(); if(pinErr) continue; if(!pinData) return true; err=''; }
+    if(adessoMs()<pinLockUntil){ continue; }
     if(await pinMatches(v)){
-      pinFails=0; return true;
+      pinFails=0; pinLockUntil=0; salvaTentativi(); return true;
     }
     pinFails++;
-    if(pinFails>=5){ pinLockUntil=Date.now()+30000; pinFails=0;
+    if(pinFails>=5){ pinLockUntil=adessoMs()+30000; pinFails=0;
       err='Troppi tentativi. Riprova tra 30 secondi.'; }
     else err='PIN errato.';
+    salvaTentativi();
   }
 }
 
@@ -2621,14 +2747,16 @@ function renderPinSet(){
   $('vsPin').classList.toggle('hide', isStaff);
   $('vsDati').classList.toggle('hide', isStaff);
   disarmaWipe();
-  $('pinState').textContent = pinData
+  $('pinState').textContent = pinErr ? PIN_KO : pinData
     ? 'Attiva: gli storici chiedono il PIN ogni volta che li apri.'
     : 'Non attiva: gli storici si aprono senza PIN.';
-  $('pinSet').classList.toggle('hide', !!pinData);
+  $('pinSet').classList.toggle('hide', !!pinData || pinErr);
   $('pinChg').classList.toggle('hide', !pinData);
   $('pinDel').classList.toggle('hide', !pinData);
 }
 $('pinSet').onclick=async function(){
+  await loadPin();                       /* nel frattempo potrebbe esserci già, o non leggersi */
+  if(pinData || pinErr){ renderPinSet(); return; }
   $('viewSet').classList.add('hide');
   var v=await askNewPin(); if(v) await savePin(v);
   renderPinSet(); $('viewSet').classList.remove('hide');
@@ -2657,7 +2785,7 @@ function renderViewSet(){
     : 'Tutto su una schermata. Più veloce quando si conosce il flusso.';
 }
 $('viewBtn').onclick=async function(){
-  renderViewSet(); await loadPin(); renderPinSet(); renderDevSet(); renderBarSet(); renderTagliSet(); $('viewSet').classList.remove('hide');
+  renderViewSet(); await loadPin(); renderPinSet(); renderDevSet(); renderBarSet(); renderTagliSet(); renderSoglia(); $('viewSet').classList.remove('hide');
 };
 $('vsClose').onclick=function(){ $('viewSet').classList.add('hide'); };
 $('viewSet').onclick=function(e){ if(e.target===$('viewSet')) $('viewSet').classList.add('hide'); };
@@ -2689,7 +2817,26 @@ function openConfirm(){
 $('save').onclick=function(){ if(locked || $('save').disabled) return; openConfirm(); };
 $('csNo').onclick=function(){ $('confirmSave').classList.add('hide'); };
 $('csYes').onclick=async function(){ $('confirmSave').classList.add('hide'); await doSave(); };
-$('notToday').onclick=function(){ date=today(); autoTurno(); load(); };
+$('notToday').onclick=function(){ vaiGiorno(today()); };
+
+/* ============ giorni passati ============
+   Oggi (e fino alle 4 la serata di ieri) è libero, come una serata di ieri mai chiusa.
+   Gli altri giorni chiedono il PIN; vale 2 minuti tra un giorno e l'altro e finisce tornando a oggi. */
+var passatoFino=0;
+function giornoLibero(d){
+  if(d>=servizioDate()) return true;
+  return d===shift(today(),-1) && !hist.some(function(h){ return h.c===cassa && h.d===d && h.t==='sera' && !h.aperto; });
+}
+function apriPassato(){ passatoFino=adessoMs()+2*60*1000; }
+async function permessoGiorno(d){
+  if(giornoLibero(d)){ passatoFino=0; return true; }
+  if(adessoMs()>=passatoFino && !(await requirePin('Giorni passati','Serve il PIN del titolare'))) return false;
+  apriPassato(); return true;
+}
+async function vaiGiorno(d){
+  if(!(await permessoGiorno(d))) return;
+  date=d; autoTurno(); load();
+}
 
 /* ============ segnala i check già registrati oggi ============ */
 /* un check sbloccato (aperto) torna da fare finché non viene risalvato */
@@ -2731,7 +2878,9 @@ function histRow(h, onPick, grouped){
   var b=document.createElement('button'); b.className='hrow';
   var d=document.createElement('span'); d.className='hdot '+h.c;
   var t=document.createElement('span'); t.className='htxt';
-  var who = h.by ? String(h.by).split('@')[0] : '';
+  var who = whoName(h.by);
+  if(h.mod) who += (who?' · ':'')+'corretto';
+  if(h.ric) who += (who?' · ':'')+'ricontato';
   var turnoLbl = (h.t==='pranzo'?'Pranzo':h.t==='apertura'?'Apertura 10:30':h.t==='pomeriggio'?'Controllo 17:45':'Sera');
   /* nell'archivio la data è già nell'intestazione del giorno */
   t.innerHTML = grouped
@@ -2746,8 +2895,10 @@ function histRow(h, onPick, grouped){
     a.className='hamt '+(ok?'ok':'bad'); a.textContent=ok?'✓':sgn(h.diff);
   }
   b.appendChild(d); b.appendChild(t); b.appendChild(a);
-  b.onclick=function(){
+  b.onclick=async function(){
     if(h.t==='apertura'||h.t==='pomeriggio'){ if(onPick) onPick(); openAprDet(h); return; }
+    /* dall'archivio il PIN è già stato chiesto; dagli ultimi check serve per i giorni passati */
+    if(onPick) apriPassato(); else if(!(await permessoGiorno(h.d))) return;
     cassa=h.c; date=h.d; turno=h.t;
     if(onPick) onPick();
     load(); window.scrollTo({top:0,behavior:'smooth'});
@@ -2853,8 +3004,8 @@ function renderUsciteArc(){
       list.forEach(function(x){ if(x.d===u.d) dayTot=r2(dayTot+x.importo); });
       h+='<div class="uday"><span>'+fmtD(u.d)+'</span><span class="ut">'+eur(dayTot)+'</span></div>';
     }
-    h+='<div class="urowa"><span class="um">'+(u.motivo||'senza causale')+
-       '<small>'+(u.t==='pranzo'?'Pranzo':'Sera')+(u.by?' · '+String(u.by).split('@')[0]:'')+
+    h+='<div class="urowa"><span class="um">'+esc(u.motivo||'senza causale')+
+       '<small>'+(u.t==='pranzo'?'Pranzo':'Sera')+(u.by?' · '+whoName(u.by):'')+
        '</small></span><span class="ui">'+eur(u.importo)+'</span></div>';
   });
   body.innerHTML=h;
@@ -2875,7 +3026,7 @@ function renderAccArc(){
   }
 
   /* raggruppati per persona: il dato utile è quanto ha preso ciascuno */
-  var per={};
+  var per=Object.create(null);
   list.forEach(function(u){
     var n=u.motivo||'senza nome';
     if(!per[n]) per[n]={tot:0,voci:[]};
@@ -2886,10 +3037,10 @@ function renderAccArc(){
 
   var h='<div class="utot"><span>Totale acconti</span><span class="v">'+eur(tot)+'</span></div>';
   nomi.forEach(function(n){
-    h+='<div class="accper"><span>'+n+'</span><span class="v">'+eur(per[n].tot)+'</span></div>';
+    h+='<div class="accper"><span>'+esc(n)+'</span><span class="v">'+eur(per[n].tot)+'</span></div>';
     per[n].voci.forEach(function(u){
       h+='<div class="urowa"><span class="um">'+fmtD(u.d)+
-         '<small>'+(u.t==='pranzo'?'Pranzo':'Sera')+(u.by?' · '+String(u.by).split('@')[0]:'')+
+         '<small>'+(u.t==='pranzo'?'Pranzo':'Sera')+(u.by?' · '+whoName(u.by):'')+
          '</small></span><span class="ui">'+eur(u.importo)+'</span></div>';
     });
   });
@@ -2969,9 +3120,9 @@ Array.prototype.forEach.call(document.querySelectorAll('#segT button'),
   function(b){ b.onclick=function(){ turno=b.dataset.v; load(); }; });
 /* cambiando giornata il turno va riscelto: ogni giorno riparte
    dal pranzo, altrimenti resterebbe quello della giornata prima */
-$('prev').onclick=function(){ date=shift(date,-1); autoTurno(); load(); };
-$('next').onclick=function(){ date=shift(date,1); autoTurno(); load(); };
-$('today').onclick=function(){ date=today(); autoTurno(); load(); };
+$('prev').onclick=function(){ vaiGiorno(shift(date,-1)); };
+$('next').onclick=function(){ vaiGiorno(shift(date,1)); };
+$('today').onclick=function(){ vaiGiorno(today()); };
 ['fCorr','fPos','fAltri','fFondo','fFondoBar'].forEach(function(i){ $(i).oninput=recalc; });
 /* un numero scritto a mano vince sempre; campo svuotato = si torna a leggerlo */
 $('fCorr').oninput=function(){
@@ -2985,8 +3136,19 @@ if(lettore()){
   setInterval(chiediLettura,15000);
 }
 $('fNota').oninput=recalc;
-$('fSoglia').oninput=async function(e){
-  soglia=num(e.target.value)||0; await store.set('soglia',String(soglia)); recalc();
+function renderSoglia(){
+  $('vsSoglia').classList.toggle('hide',isStaff);      /* solo il titolare */
+  $('fSoglia').value=soglia;
+  $('soMsg').textContent='Oltre questa differenza la nota è obbligatoria. Serve il PIN.';
+}
+$('soSalva').onclick=async function(){
+  var v=num($('fSoglia').value);
+  if(isStaff || $('fSoglia').value==='' || v<0 || v===soglia) return;
+  if(!(await requirePin('Soglia','Serve il PIN del titolare'))){ renderSoglia(); return; }
+  soglia=v;
+  var ok=await withTimeout(store.set('soglia',String(v)),4000,true);
+  renderSoglia(); recalc();
+  $('soMsg').textContent = ok ? 'Soglia salvata: € '+v+'.' : 'Salvataggio non riuscito: riprova.';
 };
 /* solo dalle Impostazioni: PIN e poi un secondo tocco, senza finestre di sistema */
 var wipeArmato=false, wipeT=null;
@@ -3011,6 +3173,14 @@ $('wipe').onclick=async function(){
   }
   disarmaWipe('Cancello…');
   for(var i=0;i<hist.length;i++){ await store.del(key(hist[i].c,hist[i].d,hist[i].t)); }
+  try{
+    var pre=['ver_','primo_'];
+    for(var j=0;j<pre.length;j++){
+      var vv=await getDocs(query(collection(fbDb,'kv'),orderBy('__name__'),startAt(pre[j]),endAt(pre[j]+'\uf8ff')));
+      var ids=[]; vv.forEach(function(d){ ids.push(d.id); });
+      for(var z=0;z<ids.length;z++) await store.del(ids[z]);
+    }
+  }catch(e){}
   await store.del('hist'); await store.del('fondo:principale'); await store.del('fondo:bar');
   hist=[]; lastFondo=null; lastFondoBar=null; drafts={}; curKey=null; renderHist(); load();
   disarmaWipe('Dati cancellati.');
@@ -3038,7 +3208,7 @@ function startLive(){
   }, function(){});
   liveHist = onSnapshot(doc(fbDb,'kv','hist'), {includeMetadataChanges:true}, function(d){
     if(d.exists()){
-      try{ hist=JSON.parse(d.data().v)||[]; renderHist(); renderDone(); checkApertura(); }catch(e){}
+      try{ hist=leggiHist(d.data().v); renderHist(); renderDone(); renderManca(); checkApertura(); }catch(e){}
     }
     setSync(!d.metadata.fromCache);
   }, function(err){
@@ -3055,8 +3225,10 @@ function watchCurrent(){
   var id=docId(key(cassa,date,turno));
   if(liveDocId===id) return;
   if(liveDoc){ liveDoc(); liveDoc=null; }
-  liveDocId=id;
+  liveDocId=id; docVivo=null;
   liveDoc = onSnapshot(doc(fbDb,'kv',id), function(d){
+    if(!d.exists()) docVivo=null;
+    else if(!d.metadata.hasPendingWrites) docVivo={id:id, v:d.data().v};
     if(d.exists() && locked && !d.metadata.hasPendingWrites) load();
   }, function(){});
 }
@@ -3129,7 +3301,7 @@ function guidaVoci(){
   if(capo) v.push({k:'u',t:'Spesa o acconto',p:['Spesa: ＋ Uscita e scrivi per cosa','Anticipo: ＋ Acconto e scegli il nome'],n:'Segnale tutte, anche di pochi euro'});
   v.push({g:'Qualcosa non va?',k:'x',t:'Non mi fa salvare',p:salva,n:''});
   if(capo) v.push({k:'y',t:'I conti non tornano',p:['Riconta i soldi','Hai segnato tutte le spese?','Hai segnato le mance POS?','Controlla gli orari dopo mezzanotte'],n:'Ancora niente? Scrivilo nella nota'});
-  v.push({k:'z',t:'Ho sbagliato',p:['Premi Sblocca','Correggi','Premi Salva check'],n:''});
+  v.push({k:'z',t:'Ho sbagliato',p:['Premi Sblocca: serve il PIN del titolare','Correggi','Premi Salva check'],n:'Resta registrata anche la versione di prima'});
   return v;
 }
 function gRender(){
@@ -3194,7 +3366,7 @@ document.addEventListener('keydown',function(e){
 function withTimeout(p,ms,def){
   return Promise.race([p, new Promise(function(r){ setTimeout(function(){ r(def); },ms); })]);
 }
-function whoName(by){ return by ? String(by).split('@')[0] : ''; }
+function whoName(by){ return by ? esc(String(by).split('@')[0]) : ''; }
 function hhmm(ts){ return new Date(ts).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}); }
 
 /* ===================== conteggio delle 10:30 =====================
@@ -3206,7 +3378,7 @@ var APERTURA_MIN=10*60+30;      /* le 10:30, in minuti dalla mezzanotte */
 var POMERIGGIO_MIN=17*60+45;    /* le 17:45: controllo prima del servizio serale */
 var PRANZO_MIN=17*60+30;        /* la chiusura del pranzo si salva solo dalle 17:30 */
 var aprKind='apertura';         /* quale conteggio è a schermo: 'apertura' o 'pomeriggio' */
-var aprQty={}, aprStep=1, aprCassa=null, aprDay=null, aprRef=null, aprRefErr=false, aprChecking=false, aprSaving=false;
+var aprPrimo=null, aprPrimoKey='', aprQty={}, aprStep=1, aprCassa=null, aprDay=null, aprRef=null, aprRefErr=false, aprChecking=false, aprSaving=false;
 
 function getDevice(){
   try{ var v=localStorage.getItem('quadra:device'); return (v==='principale'||v==='bar')?v:'none'; }
@@ -3232,7 +3404,7 @@ async function aprDoc(c,d,t){
   try{ return JSON.parse(raw); }catch(e){ return {}; }
 }
 var pomGiaContato='';          /* evita di rileggere ogni 30 secondi quando è già a posto */
-function minutiDi(ts){ var x=new Date(ts); return x.getHours()*60+x.getMinutes(); }
+function minutiDi(ts){ return roma(ts).min; }
 /* dice quale conteggio manca adesso per questa cassa, oppure null */
 async function aprDue(c,d,mins){
   if(mins<APERTURA_MIN) return null;
@@ -3256,7 +3428,7 @@ async function pranzoFatto(c,d){
 function pranzoPresto(){
   if(turno!=='pranzo') return false;
   var d=today();
-  return date>d || (date===d && minutiDi(Date.now())<PRANZO_MIN);
+  return date>d || (date===d && minutiDi(adessoMs())<PRANZO_MIN);
 }
 /* alle 17:30: Quadra viene davanti con un promemoria, senza bloccare il resto */
 var avvMostrato='', avvInCorso=false;
@@ -3265,7 +3437,7 @@ async function checkPranzo(){
   if($('save').dataset.presto==='1' && !pranzoPresto()) recalc();     /* scattate le 17:30 */
   if(!fbAuth.currentUser || avvInCorso) return;
   var c=deviceCassa(), d=today(), box=$('avvPranzo');
-  if(!c || (c==='bar' && !barInUso) || minutiDi(Date.now())<PRANZO_MIN || !$('apr').classList.contains('hide')){
+  if(!c || (c==='bar' && !barInUso) || minutiDi(adessoMs())<PRANZO_MIN || !$('apr').classList.contains('hide')){
     box.classList.add('hide'); return;
   }
   avvInCorso=true;
@@ -3289,16 +3461,54 @@ $('avvOk').onclick=function(){
 };
 /* nel programma per PC il blocco porta la finestra in primo piano; nel browser non fa nulla */
 function hostBlock(v){ try{ if(window.quadraHost && window.quadraHost.block) window.quadraHost.block(!!v); }catch(e){} }
+/* con il blocco a schermo la pagina dietro è spenta: né dito né tastiera la raggiungono */
+function spegniDietro(v){
+  Array.prototype.forEach.call(document.body.children,function(el){
+    if(el.id!=='apr' && el.id!=='pinBox') el.inert=v;
+  });
+}
+document.addEventListener('focusin',function(e){
+  if($('apr').classList.contains('hide') || !e.target.closest) return;
+  if(!e.target.closest('#apr,#pinBox')) e.target.blur();
+});
 function hideApr(){
+  spegniDietro(false);
   hostBlock(false);
   $('apr').classList.add('hide');
   document.body.classList.remove('aprlock');
   aprCassa=null; aprDay=null;
 }
+/* sul dispositivo del titolare: dice quali conteggi non risultano, oggi e ieri */
+function mancanti(d,mins){
+  var out=[];
+  ['principale','bar'].forEach(function(c){
+    if(c==='bar' && !barInUso) return;
+    if(mins>=APERTURA_MIN+30 && !aprInHist(c,d,'apertura')) out.push('10:30 '+CASSE[c].nome.toLowerCase());
+    if(mins>=POMERIGGIO_MIN+30){
+      if(!aprInHist(c,d,'pranzo')) out.push('chiusura pranzo '+CASSE[c].nome.toLowerCase());
+      else if(!aprInHist(c,d,'pomeriggio')) out.push('17:45 '+CASSE[c].nome.toLowerCase());
+    }
+  });
+  return out;
+}
+function renderManca(){
+  var t=[], b=$('mancaWarn');
+  if(fbAuth.currentUser && !isStaff && getDevice()==='none'){
+    var oggi=today(), ieri=shift(oggi,-1), m=mancanti(oggi,minutiDi(adessoMs()));
+    if(m.length) t.push('Oggi non risultano: '+m.join(', ')+'.');
+    /* ieri solo se si è lavorato: nel giorno di chiusura non manca niente */
+    if(hist.some(function(h){ return h.d===ieri; })){
+      m=mancanti(ieri,24*60);
+      if(m.length) t.push('Ieri non risultano: '+m.join(', ')+'.');
+    }
+  }
+  b.textContent=t.join(' '); b.classList.toggle('hide',!t.length);
+}
 async function checkApertura(){
+  controllaOra(); renderManca();
   if(!fbAuth.currentUser || aprChecking || aprSaving) return;
   var c=deviceCassa();
-  var nowD=new Date(), mins=nowD.getHours()*60+nowD.getMinutes();
+  var mins=minutiDi(adessoMs());
   if(!c || mins<APERTURA_MIN || (c==='bar' && !barInUso)){ hideApr(); return; }
   var d=today();
   var shown=!$('apr').classList.contains('hide') && aprCassa===c && aprDay===d;
@@ -3339,11 +3549,13 @@ async function readRif(kind,c,d){
 }
 async function showApr(c,d,kind){
   aprCassa=c; aprDay=d; aprKind=kind; aprQty={}; aprStep=1; aprRef=null;
+  aprPrimo=null; aprPrimoKey='primo:'+c+':'+d+':'+kind;
+  try{ aprPrimo=JSON.parse(await store.get(aprPrimoKey)); }catch(e){}
   var rf=await readRif(kind,c,d);
   aprRefErr=!rf.ok; aprRef=rf.v;
   if(aprRefErr) aprRetryRef(c,d,kind);
   var titolo = kind==='pomeriggio' ? 'Conteggio delle 17:45'
-             : (minutiDi(Date.now())>=POMERIGGIO_MIN ? 'Conteggio di apertura' : 'Conteggio delle 10:30');
+             : (minutiDi(adessoMs())>=POMERIGGIO_MIN ? 'Conteggio di apertura' : 'Conteggio delle 10:30');
   $('aprTitle').textContent=titolo+' · '+CASSE[c].nome;
   $('aprSub').textContent=fmtD(d)+' · serve per continuare a usare l\'app';
   $('aprHint').textContent='Conta tutto il contante che c\'è ora nel cassetto, taglio per taglio. '+
@@ -3353,6 +3565,7 @@ async function showApr(c,d,kind){
   buildAprGrid(); renderApr();
   $('avvPranzo').classList.add('hide');      /* il conteggio bloccante ha la precedenza */
   $('apr').classList.remove('hide');
+  spegniDietro(true);
   document.body.classList.add('aprlock');
   hostBlock(true);
   window.scrollTo(0,0);
@@ -3438,13 +3651,13 @@ function aprDiffTable(rows,src){
   if(!rows.length) return '';
   var h='<div class="aprdiff"><div class="dh"><span>Taglio</span><span>'+rifCol(src)+'</span><span>Ora</span></div>';
   rows.forEach(function(r){
-    h+='<div class="dr"><span>'+dLab(r.v)+'</span><span>'+r.att+'</span><span>'+r.cont+'</span></div>';
+    h+='<div class="dr"><span>'+dLab(num(r.v))+'</span><span>'+num(r.att)+'</span><span>'+num(r.cont)+'</span></div>';
   });
   return h+'</div>';
 }
 function aprBigTxt(big){
   return 'Banconote da 50 / 100 ancora in cassa: '+big.map(function(b){
-    return b.q+' × '+dLab(b.v); }).join(', ')+'. Dovevano essere tolte ieri sera.';
+    return num(b.q)+' × '+dLab(num(b.v)); }).join(', ')+'. Dovevano essere tolte ieri sera.';
 }
 
 function renderApr(){
@@ -3474,6 +3687,9 @@ function renderApr(){
     }
   }
   if(r.big.length) h+='<div class="aprbig">'+aprBigTxt(r.big)+'</div>';
+  h+= ricontato(r.tot)
+    ? '<div class="tip" style="margin-top:10px">Primo conteggio: '+eur(aprPrimo.contato)+'. Resta registrato anche quello.</div>'
+    : '<div class="tip" style="margin-top:10px">Se riconti, resta registrato anche questo conteggio.</div>';
   $('aprRes').innerHTML=h;
   var req=$('aprReq');
   if(r.needNote){
@@ -3492,32 +3708,43 @@ $('aprNext').onclick=async function(){
   if(aprStep===1){ if(sumQty(aprQty)<=0) return;
     var rr=await withTimeout(readRif(aprKind,aprCassa,aprDay),4000,null);
     if(rr && rr.ok){ aprRefErr=false; aprRef=rr.v; }
+    if(!aprCassa) return;
+    /* il primo conteggio si registra subito, prima di mostrare la differenza */
+    if(!aprPrimo){
+      var pr=aprCompute();
+      aprPrimo={qty:clone(aprQty), contato:pr.tot, diff:pr.diff, ts:adessoMs(), by:fbAuth.currentUser?(fbAuth.currentUser.email||''):''};
+      store.set(aprPrimoKey,JSON.stringify(aprPrimo));
+    }
     aprStep=2; $('aprErr').textContent=''; renderApr(); window.scrollTo(0,0); }
   else aprSave(false);
 };
 $('aprPin').onclick=function(){ aprSave(true); };
 
+function ricontato(tot){ return !!aprPrimo && Math.abs(num(aprPrimo.contato)-tot)>0.005; }
 async function aprSave(skipped){
   if(aprSaving || !aprCassa) return;
   var c=aprCassa, d=aprDay, kind=aprKind, me=fbAuth.currentUser?(fbAuth.currentUser.email||''):'';
   var p, entry;
   if(skipped){
     await loadPin();
+    if(pinErr){ $('aprErr').textContent=PIN_KO; return; }
     if(!pinData){
       $('aprErr').textContent='Il PIN del titolare non è impostato: per proseguire conta il contante.';
       return;
     }
     var ok=await requirePin('Sblocco del titolare','Inserisci il PIN del titolare');
     if(!ok) return;
-    p={skipped:true, by:me, ts:Date.now()};
+    p={skipped:true, by:me, ts:adessoMs()};
+    if(aprPrimo) p.primo=aprPrimo;
     entry={c:c,d:d,t:kind,diff:null,contato:null,by:me,skip:true};
   } else {
     var r=aprCompute();
     var nota=$('aprNota').value.trim();
     if(r.needNote && !nota) return;
     p={qty:aprQty, contato:r.tot, ref:r.ref, refDate:r.refDate, refSrc:r.refSrc, refTs:r.refTs, refBy:r.refBy, diff:r.diff,
-       rows:r.rows, big:r.big, nota:nota, by:me, ts:Date.now()};
+       rows:r.rows, big:r.big, nota:nota, by:me, ts:adessoMs()};
     entry={c:c,d:d,t:kind,diff:r.diff,contato:r.tot,by:me};
+    if(ricontato(r.tot)){ p.primo=aprPrimo; entry.ric=true; }
   }
   aprSaving=true; $('aprNext').disabled=true; $('aprErr').textContent='Salvataggio…';
   /* senza rete Firestore tiene la scrittura in locale e la invia dopo:
@@ -3559,7 +3786,13 @@ async function openAprDet(h){
     }
     if(e.rows && e.rows.length) b+='<div class="glab" style="margin-top:12px">Tagli diversi</div>'+aprDiffTable(e.rows,e.refSrc);
     if(e.big && e.big.length) b+='<div class="aprbig">'+aprBigTxt(e.big)+'</div>';
-    if(e.nota) b+='<div class="tip" style="margin-top:10px">Nota: '+e.nota.replace(/</g,'&lt;')+'</div>';
+    if(e.nota) b+='<div class="tip" style="margin-top:10px">Nota: '+esc(e.nota)+'</div>';
+  }
+  if(e.primo){
+    var pd=e.primo.diff;
+    b+='<div class="aprbig">Primo conteggio alle '+hhmm(e.primo.ts)+': '+eur(e.primo.contato)+
+       (typeof pd!=='number' ? '' : Math.abs(pd)<0.005 ? ' (quadrava)' : ' ('+(pd<0?'mancavano ':'eccedenza ')+eur(Math.abs(pd))+')')+
+       (e.skipped?'.':', poi ricontato.')+'</div>';
   }
   $('adBody').innerHTML=b;
 }
@@ -3602,7 +3835,13 @@ function renderDevSet(){
       ' e non si usa finché non è fatto. Si salta solo con il PIN del titolare'+(pinData?'.':' — che non è ancora impostato.');
 }
 Array.prototype.forEach.call(document.querySelectorAll('#vsDevSeg button'),function(b){
-  b.onclick=function(){ setDevice(b.dataset.v); renderDevSet(); checkApertura(); checkPranzo(); };
+  b.onclick=async function(){
+    var cur=getDevice();
+    if(b.dataset.v===cur) return;
+    /* assegnare una cassa è libero; toglierla o cambiarla spegne un blocco: serve il PIN */
+    if(cur!=='none' && !(await requirePin('Conteggi di questo dispositivo','Serve il PIN del titolare'))) return;
+    setDevice(b.dataset.v); renderDevSet(); renderManca(); checkApertura(); checkPranzo();
+  };
 });
 
 /* ===================== cassa bar in uso ===================== */
@@ -3671,7 +3910,7 @@ function applicaTagli(nuovi){
    non si sovrascrivono. La mancia sta già nel totale POS: nel calcolo
    del contante atteso si toglie dal POS.                              */
 var SERVIZIO_FINE_ORA=4;      /* dopo mezzanotte, fino alle 4, vale per il giorno prima */
-function servizioDate(){ return new Date().getHours()<SERVIZIO_FINE_ORA ? shift(today(),-1) : today(); }
+function servizioDate(){ return minutiDi(adessoMs())<SERVIZIO_FINE_ORA*60 ? shift(today(),-1) : today(); }
 function manceSum(list){
   var t=0; list.forEach(function(m){ if(!m.void) t=r2(t+num(m.imp)); }); return t;
 }
@@ -3738,7 +3977,7 @@ $('manOk').onclick=async function(){
   if(!(imp>0)) return;
   if(imp>200 && !confirm('Mancia di '+eur(imp)+': è corretto?')) return;
   var me=fbAuth.currentUser?(fbAuth.currentUser.email||''):'';
-  var ts=Date.now(), id='mancia:'+manDay+':'+ts+'-'+Math.floor(Math.random()*900+100);
+  var ts=Math.round(adessoMs()), id='mancia:'+manDay+':'+ts+'-'+Math.floor(Math.random()*900+100);
   var m={imp:imp, ts:ts, by:me};
   $('manOk').disabled=true;
   var ok=await withTimeout(store.set(id,JSON.stringify(m)),4000,true);
@@ -3755,7 +3994,7 @@ async function annullaMancia(m){
   if(!confirm('Annullare la mancia di '+eur(num(m.imp))+' delle '+hhmm(m.ts)+'?')) return;
   if(!(await requirePin('Annulla mancia','Serve il PIN del titolare'))) return;
   var me=fbAuth.currentUser?(fbAuth.currentUser.email||''):'';
-  var n={imp:m.imp, ts:m.ts, by:m.by, 'void':true, voidBy:me, voidTs:Date.now()};
+  var n={imp:m.imp, ts:m.ts, by:m.by, 'void':true, voidBy:me, voidTs:adessoMs()};
   var ok=await withTimeout(store.set(m.id,JSON.stringify(n)),4000,true);
   if(ok===false){ manMsg('Annullamento non riuscito.',true); return; }
   m['void']=true; m.voidBy=me;
@@ -3842,9 +4081,11 @@ onAuthStateChanged(fbAuth, async function(user){
     return;
   }
   $('gate').style.display='none';
-  $('whoB').innerHTML = (user.email||'').split('@')[0]+' · <button id="out">esci</button>';
+  $('whoB').innerHTML = whoName(user.email)+' · <button id="out">esci</button>';
   $('out').onclick=async function(){
     if(!confirm('Uscire dall\'account su questo dispositivo?'))return;
+    /* dove ci sono i conteggi obbligatori, uscire li spegnerebbe */
+    if(getDevice()!=='none' && !(await requirePin('Esci','Serve il PIN del titolare'))) return;
     stopLive();
     await signOut(fbAuth);
   };
@@ -3854,19 +4095,21 @@ onAuthStateChanged(fbAuth, async function(user){
   if(booted) return;
   booted=true;
 
+  await withTimeout(sincronizzaOra(),3000,null);
+  date=today(); passatoFino=0;
   var s=await store.get('soglia'); if(s){ soglia=num(s); $('fSoglia').value=soglia; }
   var tg=leggiTagli(await store.get('tagli')); if(tg) spenti=tg;
   var bu=leggiBar(await store.get('barinuso')); if(bu!==null) barInUso=bu;
-  var h=await store.get('hist'); if(h){ try{ hist=JSON.parse(h); }catch(e){} }
+  var h=await store.get('hist'); if(h){ try{ hist=leggiHist(h); }catch(e){} }
   await loadPersone();
-  renderHist();
+  try{ renderHist(); }catch(e){ console.error(e); }
 
   /* si apre sul turno ancora da fare: se il pranzo non è registrato
      si parte da lì, perché è il primo passaggio della giornata */
   autoTurno();
 
-  await load();
-  renderDone();
+  /* se un dato rovinato ferma la schermata, sincronizzazione e blocchi partono lo stesso */
+  try{ await load(); renderDone(); }catch(e){ console.error(e); caricando=false; }
   startLive();
   startAperturaWatch();
 });
