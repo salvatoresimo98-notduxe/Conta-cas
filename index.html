@@ -514,6 +514,14 @@ body.aprlock{overflow:hidden;}
         </div>
         <div class="vsd" id="vsDevDesc"></div>
       </div>
+      <div id="vsBar">
+        <div class="vsl" style="margin-top:18px">Cassa bar</div>
+        <div class="seg vsseg" id="vsBarSeg">
+          <button data-v="si">In uso</button>
+          <button data-v="no">Non in uso</button>
+        </div>
+        <div class="vsd">Se non è in uso, la principale si chiude da sola: non serve salvare il bar e i suoi conteggi non bloccano. Vale su tutti i dispositivi.</div>
+      </div>
       <div id="vsTagli">
         <div class="vsl" style="margin-top:18px">Tagli da contare</div>
         <div class="tgl" id="vsTagliBtns"></div>
@@ -924,7 +932,7 @@ body.aprlock{overflow:hidden;}
 <div class="foot">
   Soglia scostamento: € <input type="number" id="fSoglia" value="5" step="0.5">
   &nbsp;·&nbsp; <button id="wipe">Cancella tutti i dati</button>
-  <div id="appVer" style="margin-top:8px;font-weight:800">Quadra — versione v42</div>
+  <div id="appVer" style="margin-top:8px;font-weight:800">Quadra — versione v44</div>
 </div>
 </div>
 
@@ -995,6 +1003,14 @@ var cassa='principale', turno='pranzo', date=today();
 var qty={}, uscite=[], soglia=5, locked=false, hist=[];
 var lastFondo=null, lastFondoBar=null, refPranzo=null, fondoErr=false, fondoRetryT=null;
 var targetOverride=null, targetOverrideB=null;
+/* cassa bar in uso (impostazione condivisa). conBar dice se il bar entra nella
+   schermata aperta: un check salvato resta com'era il giorno in cui è stato fatto */
+var barInUso=true, conBar=true;
+function leggiBar(raw){
+  if(!raw) return null;
+  try{ var o=JSON.parse(raw); if(o && typeof o.on==='boolean') return o.on; }catch(e){}
+  return null;
+}
 var barCheck=null, savedBy='', prefillLabel='', uscitePranzo=0;
 /* bozze non salvate, tenute in memoria mentre si naviga tra casse
    e turni: si perdono alla chiusura dell'app, mai scritte sul database */
@@ -1295,7 +1311,7 @@ function recalc(){
   $('uPranzo').textContent=eur(uscitePranzo);
 
   /* riepilogo delle due casse (solo nella principale) */
-  if(full){
+  if(full && conBar){
     $('cTotale').classList.remove('hide');
     $('tPrinc').textContent=eur(contatoP);
     $('tBar').textContent = barCheck ? eur(contatoB) : '—';
@@ -1317,7 +1333,7 @@ function recalc(){
      del pranzo della stessa cassa, per entrambe le casse */
   var mancaPranzo = (turno==='sera' && !refPranzo);
   var ready = mancaPranzo ? false
-            : full ? ($('fCorr').value!=='' && contatoP>0 && !!barCheck)
+            : full ? ($('fCorr').value!=='' && contatoP>0 && (!conBar || !!barCheck))
                    : contatoP>0;
 
   var v=$('verd'), big=$('vBig'), sm=$('vSm'), brk=$('vBrk');
@@ -1325,7 +1341,7 @@ function recalc(){
     v.className='verd warn'; big.textContent='Manca il check del pranzo';
     sm.textContent='La chiusura serale di questa cassa non può partire senza il conteggio di metà giornata: senza, non si può sapere in quale servizio è nata una differenza.';
     brk.classList.add('hide');
-  } else if(full && !barCheck){
+  } else if(full && conBar && !barCheck){
     v.className='verd warn'; big.textContent='Manca il conteggio del bar';
     sm.textContent='Registra prima il check della cassa bar per questo turno: serve per la quadratura.';
     brk.classList.add('hide');
@@ -1342,7 +1358,7 @@ function recalc(){
     $('bA').textContent=eur(atteso); $('bC').textContent=eur(contatoTot); $('bD').textContent=sgn(diff);
     if(Math.abs(diff)<0.005){
       v.className='verd ok'; big.textContent='✓ Quadra';
-      sm.textContent='Contante delle due casse e atteso coincidono';
+      sm.textContent= conBar ? 'Contante delle due casse e atteso coincidono' : 'Contante e atteso coincidono';
     } else if(Math.abs(diff)<=soglia){
       v.className='verd warn';
       big.textContent=(diff<0?'Mancano ':'Eccedenza ')+eur(Math.abs(diff));
@@ -1659,7 +1675,7 @@ function buildSummary(){
 
   if(calc.full){
     L.push(ln('Fondo principale', eur(calc.fondoP)));
-    L.push(ln('Fondo bar', eur(calc.fondoB)));
+    if(conBar || calc.fondoB) L.push(ln('Fondo bar', eur(calc.fondoB)));
     L.push(ln('Corrispettivi', eur(calc.corr)));
     if(calc.pos)   L.push(ln('POS / carte','− '+eur(calc.pos)));
     if(calc.mance) L.push(ln('  di cui mance','+ '+eur(calc.mance)));
@@ -1682,7 +1698,7 @@ function buildSummary(){
     }
     L.push(new Array(34).join('─'));
     L.push(ln('Contante principale', eur(calc.contatoP)));
-    L.push(ln('Contante bar', eur(calc.contatoB)));
+    if(conBar) L.push(ln('Contante bar', eur(calc.contatoB)));
     L.push(ln('Contante totale', eur(calc.contato)));
     L.push(ln('Contante atteso', eur(calc.atteso)));
     L.push(new Array(34).join('─'));
@@ -1817,11 +1833,25 @@ function setLocked(v){
   $('save').textContent = v?'Check salvato':'Salva check';
   if(v) $('save').disabled=true;
 }
+var savedDoc=null;              /* il check salvato della schermata aperta */
 $('unlock').onclick=function(){
-  if(!confirm('Sbloccare il check per correggerlo? Al salvataggio sostituirà quello registrato.'))return;
-  setLocked(false); renderPrefill(); recalc(); hideShare();
+  if(!confirm('Sbloccare il check per correggerlo? Torna da fare finché non lo risalvi.'))return;
+  setLocked(false); formSnap=contaSnap();
+  riapri(cassa,date,turno);
+  renderDone(); renderPrefill(); recalc(); hideShare();
+  gStep=0; renderGuided();
   $('msg').textContent='Check sbloccato — ricordati di risalvare.';
 };
+/* lo sblocco va registrato: deve valere anche riaprendo l'app e sugli altri dispositivi */
+function riapri(c,d,t){
+  if(savedDoc){ savedDoc.riaperto=true; store.set(key(c,d,t),JSON.stringify(savedDoc)); }
+  for(var i=0;i<hist.length;i++){
+    if(hist[i].c===c && hist[i].d===d && hist[i].t===t){
+      hist[i].aperto=true; store.set('hist',JSON.stringify(hist)); break;
+    }
+  }
+  renderHist();
+}
 
 /* ===================== bozze in memoria ===================== */
 function draftKey(c,d,t){ return c+'|'+d+'|'+t; }
@@ -1849,7 +1879,7 @@ function restoreDraft(st){
   qty=st.qty||{}; uscite=st.uscite||[];
   integ=st.integ||{ principale:{src:'riserva',qty:{}}, bar:{src:'altra',qty:{}} };
   $('fCorr').value=st.corr; $('fPos').value=st.pos; $('fAltri').value=st.altri;
-  $('fFondo').value=st.fondoP; $('fFondoBar').value=st.fondoB; $('fNota').value=st.nota;
+  $('fFondo').value=st.fondoP; if(st.fondoB!==undefined) $('fFondoBar').value=st.fondoB; $('fNota').value=st.nota;
   targetOverride=st.target; targetOverrideB=st.targetB; prefillLabel=st.prefill||''; formSnap=st.snap||'';
 }
 
@@ -1862,6 +1892,14 @@ async function load(){
   qty={}; uscite=[]; targetOverride=null; targetOverrideB=null; savedBy=''; prefillLabel=''; manceSaved=0;
   integ={ principale:{src:'riserva',qty:{}}, bar:{src:'altra',qty:{}} };
   $('fNota').value=''; $('fCorr').value=''; $('fPos').value=''; $('fAltri').value='';
+
+  var giaSalvato=await store.get(key(cassa,date,turno));
+  conBar=barInUso; savedDoc=null;
+  if(giaSalvato){ try{ conBar=!JSON.parse(giaSalvato).senzaBar; }catch(e){} }
+  /* guardando un check chiuso, gli altri check si mostrano com'erano */
+  var vistaChiusa=false;
+  if(giaSalvato){ try{ vistaChiusa=!JSON.parse(giaSalvato).riaperto; }catch(e){} }
+  $('segC').classList.toggle('hide', isStaff || (!barInUso && cassa==='principale'));
 
   /* ultimo fondo lasciato in ciascuna cassa */
   lastFondo=null; lastFondoBar=null; fondoErr=false;
@@ -1876,15 +1914,17 @@ async function load(){
 
   /* conteggio del bar dello stesso giorno e turno */
   barCheck=null;
-  if(full){
+  if(full && conBar){
     var bc=await store.get(key('bar',date,turno));
     if(bc){ try{ barCheck=JSON.parse(bc); }catch(e){} }
+    if(barCheck && barCheck.riaperto && !vistaChiusa) barCheck=null;
   }
 
   refPranzo=null; uscitePranzo=0;
   if(turno==='sera'){
     var rp=await store.get(key(cassa,date,'pranzo'));
     if(rp){ try{ refPranzo=JSON.parse(rp); }catch(e){} }
+    if(refPranzo && refPranzo.riaperto && !vistaChiusa) refPranzo=null;
     /* le uscite fatte a pranzo valgono per tutta la giornata:
        i corrispettivi serali comprendono anche il pranzo, quindi
        vanno sottratte anche qui, senza ridigitarle */
@@ -1906,7 +1946,7 @@ async function load(){
   $('incTitle').textContent = turno==='pranzo'?'Incassi del pranzo':'Incassi dell\'intera giornata';
   $('corrHint').textContent = 'Passepartout → Chiusura giornaliera → Totale incassato';
   $('fondoHint').textContent = 'range '+eur(CASSE.principale.min)+' – '+eur(CASSE.principale.max);
-  $('fondoBarHint').textContent = 'range '+eur(CASSE.bar.min)+' – '+eur(CASSE.bar.max);
+  $('fondoBarHint').textContent = conBar ? 'range '+eur(CASSE.bar.min)+' – '+eur(CASSE.bar.max) : 'cassa bar non in uso';
   $('fFondo').value = (lastFondo && lastFondo.total) ? lastFondo.total : CASSE.principale.max;
 
   /* Il fondo bar per la giornata è quello di QUESTA mattina, fissato
@@ -1923,6 +1963,7 @@ async function load(){
     }catch(e){} }
   }
   $('fFondoBar').value = (fondoBarOggi!==null) ? fondoBarOggi
+    : !conBar ? 0
     : (lastFondoBar && lastFondoBar.total) ? lastFondoBar.total : CASSE.bar.max;
 
   var raw=await store.get(key(cassa,date,turno));
@@ -1940,8 +1981,15 @@ async function load(){
       if(e.target!==undefined && e.target!==null) targetOverride=e.target;
       if(e.targetB!==undefined && e.targetB!==null) targetOverrideB=e.targetB;
       if(e.integ) integ=e.integ;
-      delete drafts[curKey];        /* salvato: la bozza non serve più */
-      setLocked(true);
+      savedDoc=e;
+      if(e.riaperto){              /* sbloccato e non ancora risalvato */
+        setLocked(false); formSnap=contaSnap();
+        if(drafts[curKey]) restoreDraft(drafts[curKey]);
+        $('msg').textContent='Check sbloccato — ricordati di risalvare.';
+      } else {
+        delete drafts[curKey];     /* salvato: la bozza non serve più */
+        setLocked(true);
+      }
     }catch(err){ setLocked(false); }
   } else if(drafts[curKey]){
     setLocked(false);
@@ -1967,10 +2015,12 @@ function renderFondoWarn(){
           'I valori che vedi sono quelli standard: riprovo da solo, non salvare finché questo avviso non sparisce.';
     } else if(!lastFondo || !lastFondo.total){
       msg='Nessun fondo registrato dalla sera prima: l\'app usa quello standard ('+eur(C.max)+'). Controlla che sia giusto.';
-    } else if(C.full && turno==='pranzo' && !(lastFondoBar && lastFondoBar.total)){
+    } else if(C.full && conBar && turno==='pranzo' && !(lastFondoBar && lastFondoBar.total)){
       msg='Nessun fondo del bar registrato dalla sera prima: l\'app usa quello standard ('+eur(CASSE.bar.max)+'). Controlla che sia giusto.';
     }
   }
+  if(!msg && !locked && !barInUso && cassa==='bar')
+    msg='La cassa bar è impostata come non in uso: questo conteggio non entra nella quadratura.';
   b.textContent=msg; b.classList.toggle('hide',!msg);
 }
 function formVergine(){
@@ -1989,7 +2039,7 @@ function scheduleFondoRetry(){
     var oldP=(lastFondo&&lastFondo.total)?lastFondo.total:C.max, oldB=(lastFondoBar&&lastFondoBar.total)?lastFondoBar.total:CASSE.bar.max;
     lastFondo=a.v; lastFondoBar=bb.v; fondoErr=false;
     if(lastFondo && lastFondo.total && num($('fFondo').value)===oldP) $('fFondo').value=lastFondo.total;
-    if(C.full && lastFondoBar && lastFondoBar.total && num($('fFondoBar').value)===oldB) $('fFondoBar').value=lastFondoBar.total;
+    if(C.full && conBar && lastFondoBar && lastFondoBar.total && num($('fFondoBar').value)===oldB) $('fFondoBar').value=lastFondoBar.total;
     renderPromemoria(); renderFondoWarn(); recalc();
   },5000);
 }
@@ -2017,6 +2067,7 @@ async function doSave(){
     p.uscite=uscite; p.fondoP=calc.fondoP; p.fondoB=calc.fondoB;
     p.corr=calc.corr; p.pos=calc.pos; p.altri=calc.altri; p.uTot=calc.uTot;
     p.contatoBar=calc.contatoB; p.contatoTot=calc.contato;
+    if(!conBar) p.senzaBar=true;
     p.atteso=calc.atteso; p.diff=calc.diff; p.mance=calc.mance||0;
     if(turno==='sera'){
       p.keep=chiusura.keep;  p.keepTot=chiusura.keepTot;  p.takeTot=chiusura.takeTot;  p.target=targetOverride;
@@ -2064,7 +2115,7 @@ async function doSave(){
   }
   var fondoKo = !!esito && esito[1].indexOf(false)>=0;
   await withTimeout(wHist,2000,null);
-  savedBy=me;
+  savedBy=me; savedDoc=p;
   delete drafts[sk];
   if(curKey!==sk){ kvCacheAt=0; renderDone(); renderHist(); return; }
   delete drafts[curKey];
@@ -2295,7 +2346,7 @@ function renderViewSet(){
     : 'Tutto su una schermata. Più veloce quando si conosce il flusso.';
 }
 $('viewBtn').onclick=async function(){
-  renderViewSet(); await loadPin(); renderPinSet(); renderDevSet(); renderTagliSet(); $('viewSet').classList.remove('hide');
+  renderViewSet(); await loadPin(); renderPinSet(); renderDevSet(); renderBarSet(); renderTagliSet(); $('viewSet').classList.remove('hide');
 };
 $('vsClose').onclick=function(){ $('viewSet').classList.add('hide'); };
 $('viewSet').onclick=function(e){ if(e.target===$('viewSet')) $('viewSet').classList.add('hide'); };
@@ -2312,7 +2363,7 @@ function openConfirm(){
   $('csWhen').textContent=C.nome+' · '+(turno==='pranzo'?'Pranzo':'Sera')+' · '+fmtD(date);
   var h='';
   if(calc.full){
-    h+='<div class="row"><span class="k">Contante nelle due casse</span><span class="v">'+eur(calc.contato)+'</span></div>';
+    h+='<div class="row"><span class="k">'+(conBar?'Contante nelle due casse':'Contante in cassa')+'</span><span class="v">'+eur(calc.contato)+'</span></div>';
     h+='<div class="row"><span class="k">Contante atteso</span><span class="v">'+eur(calc.atteso)+'</span></div>';
     var ok=Math.abs(calc.diff)<0.005;
     h+='<div class="row"><span class="k">Esito</span><span class="v '+(ok?'ok':'bad')+'">'+(ok?'✓ Quadra':sgn(calc.diff))+'</span></div>';
@@ -2330,9 +2381,10 @@ $('csYes').onclick=async function(){ $('confirmSave').classList.add('hide'); awa
 $('notToday').onclick=function(){ date=today(); autoTurno(); load(); };
 
 /* ============ segnala i check già registrati oggi ============ */
+/* un check sbloccato (aperto) torna da fare finché non viene risalvato */
 function isDone(c,t){
   for(var i=0;i<hist.length;i++){
-    if(hist[i].c===c && hist[i].d===date && hist[i].t===t) return true;
+    if(hist[i].c===c && hist[i].d===date && hist[i].t===t) return !hist[i].aperto;
   }
   return false;
 }
@@ -2367,7 +2419,8 @@ function histRow(h, onPick, grouped){
     ? CASSE[h.c].nome+' · '+turnoLbl + (who?'<small>'+who+'</small>':'')
     : fmtD(h.d)+'<small>'+CASSE[h.c].nome+' · '+turnoLbl+(who?' · '+who:'')+'</small>';
   var a=document.createElement('span');
-  if(h.skip){ a.className='hamt bad'; a.textContent='saltata'; }
+  if(h.aperto){ a.className='hamt bad'; a.textContent='da risalvare'; }
+  else if(h.skip){ a.className='hamt bad'; a.textContent='saltata'; }
   else if(h.diff===null||h.diff===undefined){ a.className='hamt na'; a.textContent=eur(h.contato||0); }
   else {
     var ok=Math.abs(h.diff)<0.005;
@@ -2599,9 +2652,12 @@ var liveHist=null, liveDoc=null, liveDocId=null;
    l'indice dello storico e il check attualmente aperto.
    Prima il listener copriva l'intera collezione e a ogni avvio
    rileggeva tutti i documenti, con un costo che cresceva ogni giorno. */
-var liveTagli=null;
+var liveTagli=null, liveBar=null;
 function startLive(){
   if(liveHist) return;
+  liveBar = onSnapshot(doc(fbDb,'kv','barinuso'), function(d){
+    if(d.exists()){ var on=leggiBar(d.data().v); if(on!==null) applicaBar(on); }
+  }, function(){});
   liveTagli = onSnapshot(doc(fbDb,'kv','tagli'), function(d){
     if(d.exists()){ var tg=leggiTagli(d.data().v); if(tg) applicaTagli(tg); }
   }, function(){});
@@ -2633,6 +2689,7 @@ function watchCurrent(){
 function stopLive(){
   if(liveHist){ liveHist(); liveHist=null; }
   if(liveTagli){ liveTagli(); liveTagli=null; }
+  if(liveBar){ liveBar(); liveBar=null; }
   if(liveDoc){ liveDoc(); liveDoc=null; }
   liveDocId=null;
 }
@@ -2757,7 +2814,7 @@ var GUIDE=[
  {t:'Salvare e condividere',
   h:'<p>Premi <b>Salva check</b> per registrare. Fino a quel momento non è salvato niente e gli altri non vedono nulla.</p>'+
     '<p>Dopo il salvataggio compare il <b>Riepilogo da condividere</b>, con tre pulsanti: <b>Condividi</b> (WhatsApp, mail), <b>Copia</b> o <b>Scarica</b>.</p>'+
-    '<p>Un check salvato si blocca per evitare modifiche accidentali. Per correggerlo usa <b>Sblocca</b>, cambia quello che serve e <b>risalva</b>.</p>'+
+    '<p>Un check salvato si blocca per evitare modifiche accidentali. Per correggerlo usa <b>Sblocca</b>, cambia quello che serve e <b>risalva</b>: finché non lo fai il turno torna da fare.</p>'+
     '<div class="good">La spunta verde sui pulsanti Pranzo e Sera indica il turno già registrato. Sulle casse compare solo quando entrambi i turni sono fatti.</div>'},
 
  {t:'Le regole d\'oro',
@@ -2889,7 +2946,7 @@ async function checkApertura(){
   if(!fbAuth.currentUser || aprChecking || aprSaving) return;
   var c=deviceCassa();
   var nowD=new Date(), mins=nowD.getHours()*60+nowD.getMinutes();
-  if(!c || mins<APERTURA_MIN){ hideApr(); return; }
+  if(!c || mins<APERTURA_MIN || (c==='bar' && !barInUso)){ hideApr(); return; }
   var d=today();
   var shown=!$('apr').classList.contains('hide') && aprCassa===c && aprDay===d;
   if(shown){
@@ -3191,6 +3248,34 @@ Array.prototype.forEach.call(document.querySelectorAll('#vsDevSeg button'),funct
   b.onclick=function(){ setDevice(b.dataset.v); renderDevSet(); checkApertura(); };
 });
 
+/* ===================== cassa bar in uso ===================== */
+function renderBarSet(){
+  $('vsBar').classList.toggle('hide',isStaff);   /* solo il titolare */
+  Array.prototype.forEach.call(document.querySelectorAll('#vsBarSeg button'),function(b){
+    b.classList.toggle('on',(b.dataset.v==='si')===barInUso);
+  });
+}
+Array.prototype.forEach.call(document.querySelectorAll('#vsBarSeg button'),function(b){
+  b.onclick=async function(){
+    var on=b.dataset.v==='si';
+    if(isStaff || on===barInUso) return;
+    if(!(await requirePin('Cassa bar','Serve il PIN del titolare'))) return;
+    applicaBar(on);
+    await withTimeout(store.set('barinuso',JSON.stringify({on:on})),4000,true);
+  };
+});
+function applicaBar(on){
+  if(on===barInUso) return;
+  barInUso=on;
+  stashDraft();
+  /* il fondo bar scritto nelle bozze non vale più: lo ricalcola la schermata */
+  Object.keys(drafts).forEach(function(k){ delete drafts[k].fondoB; });
+  curKey=null;
+  if(!on && !isStaff) cassa='principale';
+  if(!$('viewSet').classList.contains('hide')) renderBarSet();
+  load().then(checkApertura);
+}
+
 /* ===================== tagli da contare ===================== */
 function renderTagliSet(){
   $('vsTagli').classList.toggle('hide',isStaff);   /* solo il titolare */
@@ -3414,6 +3499,7 @@ onAuthStateChanged(fbAuth, async function(user){
 
   var s=await store.get('soglia'); if(s){ soglia=num(s); $('fSoglia').value=soglia; }
   var tg=leggiTagli(await store.get('tagli')); if(tg) spenti=tg;
+  var bu=leggiBar(await store.get('barinuso')); if(bu!==null) barInUso=bu;
   var h=await store.get('hist'); if(h){ try{ hist=JSON.parse(h); }catch(e){} }
   await loadPersone();
   renderHist();
