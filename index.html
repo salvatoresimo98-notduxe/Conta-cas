@@ -1003,7 +1003,7 @@ body.aprlock{overflow:hidden;}
 </div>
 
 <div class="foot">
-  <div id="appVer" style="font-weight:800">Quadra — versione v2.5</div>
+  <div id="appVer" style="font-weight:800">Quadra — versione v2.6</div>
 </div>
 </div>
 
@@ -2258,6 +2258,7 @@ function setLocked(v){
 }
 var savedDoc=null;              /* il check salvato della schermata aperta */
 $('unlock').onclick=async function(){
+  if(caricando) return;
   var k=curKey;
   if(!(await requirePin('Sblocca il check','Serve il PIN del titolare'))) return;
   if(k!==curKey || !locked) return;
@@ -2320,6 +2321,7 @@ function contaSnap(){
 }
 function stashDraft(){
   if(!curKey || locked) return;          /* un check salvato non è una bozza */
+  if(caricando) return;                  /* schermata a metà: i campi vuoti non sono un conteggio */
   var st={
     qty:clone(qty), uscite:clone(uscite), integ:clone(integ),
     corr:$('fCorr').value, pos:$('fPos').value, altri:$('fAltri').value,
@@ -2340,8 +2342,11 @@ function restoreDraft(st){
 }
 
 /* ===================== caricamento ===================== */
+var giroCarico=0;
 async function load(){
   stashDraft();                                  /* conserva ciò che si stava compilando */
+  /* se intanto parte un altro caricamento, questo si ferma: vale solo l'ultimo */
+  var mio=++giroCarico;
   caricando=true; letturaNota=''; pspAperto=null;
   var C=CASSE[cassa], full=C.full;
   curKey=draftKey(cassa,date,turno);
@@ -2352,6 +2357,7 @@ async function load(){
   $('fNota').value=''; $('fCorr').value=''; $('fPos').value=''; $('fAltri').value='';
 
   var giaSalvato=await store.get(key(cassa,date,turno));
+  if(mio!==giroCarico) return;
   conBar=barInUso; savedDoc=null;
   if(giaSalvato){ try{ conBar=!JSON.parse(giaSalvato).senzaBar; }catch(e){} }
   /* guardando un check chiuso, gli altri check si mostrano com'erano */
@@ -2361,10 +2367,12 @@ async function load(){
   /* ultimo fondo lasciato in ciascuna cassa */
   lastFondo=null; lastFondoBar=null; fondoErr=false;
   var lf=await readFondo(cassa);
+  if(mio!==giroCarico) return;
   if(!lf.ok) fondoErr=true;
   lastFondo=lf.v;
   if(full){
     var lb=await readFondo('bar');
+    if(mio!==giroCarico) return;
     if(!lb.ok) fondoErr=true;
     lastFondoBar=lb.v;
   }
@@ -2373,6 +2381,7 @@ async function load(){
   barCheck=null;
   if(full && conBar){
     var bc=await store.get(key('bar',date,turno));
+    if(mio!==giroCarico) return;
     if(bc){ try{ barCheck=JSON.parse(bc); }catch(e){} }
     if(barCheck && barCheck.riaperto && !vistaChiusa) barCheck=null;
   }
@@ -2380,6 +2389,7 @@ async function load(){
   refPranzo=null; uscitePranzo=0;
   if(turno==='sera'){
     var rp=await store.get(key(cassa,date,'pranzo'));
+    if(mio!==giroCarico) return;
     if(rp){ try{ refPranzo=JSON.parse(rp); }catch(e){} }
     if(refPranzo && refPranzo.riaperto && !vistaChiusa) refPranzo=null;
     /* le uscite fatte a pranzo valgono per tutta la giornata:
@@ -2415,6 +2425,7 @@ async function load(){
   var fondoBarOggi = null;
   if(full && turno==='sera'){
     var rpFondo=await store.get(key('principale',date,'pranzo'));
+    if(mio!==giroCarico) return;
     if(rpFondo){ try{ var rf=JSON.parse(rpFondo);
       if(rf.fondoB!==undefined && rf.fondoB!==null) fondoBarOggi=rf.fondoB;
     }catch(e){} }
@@ -2424,6 +2435,7 @@ async function load(){
     : (lastFondoBar && lastFondoBar.total) ? lastFondoBar.total : CASSE.bar.max;
 
   var raw=await store.get(key(cassa,date,turno));
+  if(mio!==giroCarico) return;
   if(raw){
     try{
       var e=JSON.parse(raw);
@@ -2522,7 +2534,7 @@ async function addHist(entry){
   await store.set('hist',JSON.stringify(hist));
 }
 async function doSave(){
-  if(locked || pranzoPresto())return;
+  if(locked || caricando || pranzoPresto())return;
   var me = fbAuth.currentUser ? (fbAuth.currentUser.email||'') : '';
   var p={ qty:qty, contato:calc.contatoP, nota:$('fNota').value.trim(), by:me, ts:adessoMs() };
   if(!calc.full && turno==='sera'){
@@ -2865,7 +2877,7 @@ function openConfirm(){
   $('csBody').innerHTML=h;
   $('confirmSave').classList.remove('hide');
 }
-$('save').onclick=function(){ if(locked || $('save').disabled) return; openConfirm(); };
+$('save').onclick=function(){ if(locked || caricando || $('save').disabled) return; openConfirm(); };
 $('csNo').onclick=function(){ $('confirmSave').classList.add('hide'); };
 $('csYes').onclick=async function(){ $('confirmSave').classList.add('hide'); await doSave(); };
 $('notToday').onclick=function(){ vaiGiorno(today()); };
