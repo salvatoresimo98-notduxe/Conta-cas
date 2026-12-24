@@ -209,7 +209,7 @@ body.guided.glast .hist,body.guided.glast .foot{display:block;}
 #gfoot .btn.p{flex:1;}
 
 /* ============ impostazioni vista ============ */
-#viewSet,#confirmSave{position:fixed;inset:0;z-index:96;background:rgba(31,29,24,.5);
+#viewSet,#confirmSave,#satAsk{position:fixed;inset:0;z-index:96;background:rgba(31,29,24,.5);
   display:flex;align-items:center;justify-content:center;padding:16px;}
 .vsl{font-size:.72rem;font-weight:800;color:var(--faint);margin-bottom:6px;}
 .vsseg{width:100%;}
@@ -441,13 +441,14 @@ html.big .verd .big{font-size:1.5rem;}
   display:flex;align-items:center;justify-content:center;padding:16px;}
 body.aprlock{overflow:hidden;}
 #leggiRiga{padding:4px 0 8px;}
-#leggiBtn,#sumupBtn{min-height:40px;padding:8px 14px;border-radius:10px;border:2px solid var(--ink);background:var(--card);color:var(--ink);font:inherit;font-weight:700;cursor:pointer;}
-#leggiBtn.piccolo,#sumupBtn.piccolo{border-width:1px;border-color:var(--rule);font-size:.75rem;padding:6px 10px;}
+#leggiBtn,#sumupBtn,#satBtn{min-height:40px;padding:8px 14px;border-radius:10px;border:2px solid var(--ink);background:var(--card);color:var(--ink);font:inherit;font-weight:700;cursor:pointer;}
+#leggiBtn.piccolo,#sumupBtn.piccolo,#satBtn.piccolo{border-width:1px;border-color:var(--rule);font-size:.75rem;padding:6px 10px;}
 .fld .lb{flex:1;min-width:0;}
 .amano{border:none;background:none;padding:2px 0;font:inherit;font-size:.71rem;color:var(--faint);text-decoration:underline;cursor:pointer;}
 .fld input[readonly]{background:var(--bg);}
-#leggiBtn:disabled,#sumupBtn:disabled{opacity:.55;cursor:progress;}
-#leggiMsg,#sumupMsg{margin-top:6px;font-size:.8rem;font-weight:600;color:#8a5a12;}
+#leggiBtn:disabled,#sumupBtn:disabled,#satBtn:disabled{opacity:.55;cursor:progress;}
+#leggiMsg,#sumupMsg,#satMsg{margin-top:6px;font-size:.8rem;font-weight:600;color:#8a5a12;}
+#satMsg .allarme{color:#8c1c13;}
 #avvPranzo{position:fixed;inset:0;z-index:97;background:rgba(31,29,24,.6);display:flex;align-items:center;justify-content:center;padding:16px;}
 .fondowarn{background:var(--amber-bg);color:var(--amber);border-radius:11px;padding:11px 13px;
   font-size:.84rem;font-weight:700;line-height:1.45;margin:0 0 12px;}
@@ -591,6 +592,13 @@ body.aprlock{overflow:hidden;}
   </div>
 </div>
 
+<div id="satAsk" class="hide">
+  <div class="gbox" style="max-width:400px">
+    <div class="ghead"><div><div class="gtitle">Satispay</div></div></div>
+    <div class="gbody" id="saBody"></div>
+    <div class="gfoot"><button class="gnav" id="saNo">No</button><button class="gnav p" id="saYes">Sì</button></div>
+  </div>
+</div>
 <div id="confirmSave" class="hide">
   <div class="gbox" style="max-width:400px">
     <div class="ghead">
@@ -830,6 +838,7 @@ body.aprlock{overflow:hidden;}
     </div>
 
     <div class="fondowarn hide" id="fondoWarn"></div>
+    <div class="fondowarn hide" id="satAvv"></div>
 
     <div class="card hide" id="cPromemoria">
       <div class="chead"><h2>Fondo lasciato l'ultima volta</h2><span class="hint" id="pDate"></span></div>
@@ -860,8 +869,14 @@ body.aprlock{overflow:hidden;}
         <span class="k">Mance nel POS<small id="manRowHint">già dentro POS e corrispettivi: non cambiano i conti</small></span>
         <span class="v" id="manVal">€ 0,00</span>
       </div>
+      <div class="fld hide" id="satFld">
+        <div class="lb"><label>Satispay <small id="satHint">i pagamenti Satispay del giorno</small></label></div>
+        <button type="button" id="satBtn" class="hide">Leggi da Satispay</button>
+        <span class="cur">€</span><input type="number" id="fSat" step="0.01" inputmode="decimal" placeholder="0,00">
+      </div>
+      <div id="satRiga" class="hide"><div id="satMsg" role="status"></div></div>
       <div class="fld">
-        <label>Altri elettronici <small>app Satispay, buoni pasto, bonifici</small></label>
+        <label>Altri elettronici <small>buoni pasto, bonifici</small></label>
         <span class="cur">€</span><input type="number" id="fAltri" step="0.01" inputmode="decimal" placeholder="0,00">
       </div>
       <div class="fld">
@@ -1005,7 +1020,7 @@ body.aprlock{overflow:hidden;}
 </div>
 
 <div class="foot">
-  <div id="appVer" style="font-weight:800">Quadra — versione v3</div>
+  <div id="appVer" style="font-weight:800">Quadra — versione v3.1</div>
 </div>
 </div>
 
@@ -1573,6 +1588,144 @@ async function leggiSumup(){
 }
 $('sumupBtn').onclick=leggiSumup;
 
+/* ============ Satispay ============
+   La chiave non sta qui: la tiene la funzione su Cloudflare, che sa solo leggere il totale di una serata.
+   Il numero letto si può sempre correggere a mano; si salvano quello letto e quello scritto. */
+var SATISPAY_URL='https://quadra-satispay.quadra-35137088.workers.dev';
+var satLetto={}, satEsito={}, satInCorso=null, satDopo={}, satControllato={};
+function satOra(t){ var d=new Date(t); return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
+function satLeggibile(d){ var g=servizioDate(); return !!SATISPAY_URL && (d===g || d===shift(g,-1)); }
+function satDati(){
+  var salvati=savedDoc && savedDoc.satispay;
+  return locked ? (salvati||null) : (satLetto[curKey] || salvati || null);
+}
+async function chiediSatispay(giorno){
+  if(!fbAuth.currentUser) return {motivo:'Rientra in Quadra e riprova'};
+  var stop=new AbortController(), scade=setTimeout(function(){ stop.abort(); },25000);
+  try{
+    var tk=await fbAuth.currentUser.getIdToken();
+    var r=await fetch(SATISPAY_URL+'/letture?giorno='+giorno,{headers:{Authorization:'Bearer '+tk},cache:'no-store',signal:stop.signal});
+    var j=await r.json();
+    if(!r.ok) return {motivo:(j&&j.motivo)||'Lettura da Satispay non riuscita'};
+    if(!j || j.giorno!==giorno || typeof j.totale!=='number') return {motivo:'Risposta di Satispay non riconosciuta'};
+    return j;
+  }catch(e){ return {motivo:'Satispay non risponde: scrivi a mano'}; }
+  finally{ clearTimeout(scade); }
+}
+function satRecord(j){
+  return {letto:j.totale, rimborsi:j.rimborsi||0, n:j.n||0, altri:j.altri||0, ora:satOra(adessoMs())};
+}
+function renderSat(){
+  var full=isFull(), dati=satDati();
+  var mostra=full && (!locked || !!(savedDoc && savedDoc.satispay));
+  $('satFld').classList.toggle('hide',!mostra);
+  var puo=full && !locked && satLeggibile(date);
+  var qui=satInCorso===curKey;
+  var b=$('satBtn');
+  b.classList.toggle('hide',!puo);
+  b.classList.toggle('piccolo',$('fSat').value!=='');
+  b.disabled=!!satInCorso;
+  b.textContent = qui ? 'Sto leggendo…' : ($('fSat').value==='' ? 'Leggi da Satispay' : 'Rileggi');
+  var hint='i pagamenti Satispay del giorno';
+  if(dati && typeof dati.letto==='number'){
+    hint='letto da Satispay alle '+dati.ora+' · '+dati.n+(dati.n===1?' pagamento':' pagamenti');
+    if($('fSat').value!=='' && Math.abs(num($('fSat').value)-dati.letto)>0.005) hint+=' · letto '+eur(dati.letto)+', scritto '+eur(num($('fSat').value));
+  }
+  $('satHint').textContent=hint;
+  var righe=[];
+  if(mostra){
+    if(dati && dati.rimborsi>0) righe.push('<div class="allarme">Rimborsi Satispay: '+esc(eur(dati.rimborsi))+'. Se non li avete fatti voi, avvisa subito il titolare.</div>');
+    if(dati && dati.altri>0) righe.push('<div>'+esc(String(dati.altri))+' movimenti di tipo sconosciuto non contati: controlla l\'app Satispay.</div>');
+    var dopo=locked ? satDopo[date] : null;
+    if(dopo && savedDoc && savedDoc.satispay && Math.abs(dopo.letto-savedDoc.satispay.letto)>0.005)
+      righe.push('<div class="allarme">Dopo la chiusura Satispay è passato da '+esc(eur(savedDoc.satispay.letto))+' a '+esc(eur(dopo.letto))+
+        ' (letto alle '+esc(dopo.ora)+'). La differenza è di questa serata.</div>');
+    if(!locked && satEsito[curKey] && !qui) righe.push('<div>'+esc(satEsito[curKey])+'</div>');
+  }
+  $('satMsg').innerHTML=righe.join('');
+  $('satRiga').classList.toggle('hide',!righe.length);
+}
+/* domanda con due risposte, per non sovrascrivere niente di nascosto */
+function satChiedi(testo,si,no){
+  return new Promise(function(ok){
+    $('saBody').textContent=testo; $('saYes').textContent=si; $('saNo').textContent=no;
+    $('satAsk').classList.remove('hide');
+    function fine(v){ $('satAsk').classList.add('hide'); ok(v); }
+    $('saYes').onclick=function(){ fine(true); };
+    $('saNo').onclick=function(){ fine(false); };
+  });
+}
+async function leggiSatispay(){
+  if(locked || caricando || !isFull() || satInCorso || !satLeggibile(date)) return;
+  var k=curKey, giorno=date;
+  satInCorso=k; delete satEsito[k]; renderOra();
+  var j=await chiediSatispay(giorno);
+  satInCorso=null;
+  /* se nel frattempo si è cambiata schermata, il numero non si scrive altrove */
+  if(k!==curKey || caricando || locked){ renderOra(); return; }
+  if(j.motivo){ satEsito[k]=j.motivo+'.'; recalc(); return; }
+  var prima=satDati(), scritto=$('fSat').value;
+  satLetto[k]=satRecord(j);
+  var aMano=scritto!=='' && (!prima || Math.abs(num(scritto)-prima.letto)>0.005);
+  if(aMano && Math.abs(num(scritto)-j.totale)>0.005){
+    var cambia=await satChiedi('Hai scritto '+eur(num(scritto))+'. Satispay dice '+eur(j.totale)+'.','Usa '+eur(j.totale),'Tieni il mio');
+    if(k!==curKey || caricando || locked) return;
+    if(cambia) $('fSat').value=j.totale.toFixed(2);
+  } else $('fSat').value=j.totale.toFixed(2);
+  recalc();
+}
+$('satBtn').onclick=leggiSatispay;
+/* prima di salvare la sera si rilegge: un pagamento arrivato dopo non deve perdersi */
+async function satRiletturaSera(){
+  if(turno!=='sera' || !isFull() || locked || !satLeggibile(date)) return true;
+  var k=curKey, giorno=date;
+  satInCorso=k; renderOra();
+  var j=await chiediSatispay(giorno);
+  satInCorso=null;
+  if(k!==curKey || caricando || locked){ renderOra(); return false; }
+  if(j.motivo){ satEsito[k]='Non riletto prima di salvare: '+j.motivo+'.'; recalc(); return true; }
+  var prima=satDati(), scritto=$('fSat').value;
+  var cambiato=prima ? Math.abs(j.totale-prima.letto)>0.005 : (scritto==='' || Math.abs(num(scritto)-j.totale)>0.005);
+  satLetto[k]=satRecord(j); delete satEsito[k];
+  if(cambiato){
+    var si=await satChiedi('Satispay adesso segna '+eur(j.totale)+
+      (prima?' (prima '+eur(prima.letto)+')':'')+'. Qui c\'è '+(scritto===''?'niente':eur(num(scritto)))+'.',
+      'Usa '+eur(j.totale),'Tieni il mio');
+    if(k!==curKey || caricando || locked) return false;
+    if(si) $('fSat').value=j.totale.toFixed(2);
+  }
+  recalc();
+  return !$('save').disabled;
+}
+/* pagamenti arrivati dopo il salvataggio della sera: si segnalano su quella serata */
+async function satControllaDopo(d){
+  if(!satLeggibile(d) || !fbAuth.currentUser) return;
+  if(satControllato[d] && adessoMs()-satControllato[d]<600000) return;
+  satControllato[d]=adessoMs();
+  try{
+    var raw=await store.get(key('principale',d,'sera')); if(!raw) return;
+    var e=JSON.parse(raw); if(e.riaperto || !e.satispay || typeof e.satispay.letto!=='number') return;
+    var j=await chiediSatispay(d); if(j.motivo) return;
+    if(Math.abs(j.totale-e.satispay.letto)>0.005){
+      satDopo[d]={letto:j.totale, ora:satOra(adessoMs())};
+      await store.set('satdopo:'+d, JSON.stringify(satDopo[d]));
+    } else if(satDopo[d]){ delete satDopo[d]; await store.del('satdopo:'+d); }
+    satAvviso(); if(!caricando) renderSat();
+  }catch(e){ console.error(e); }
+}
+async function satRicorda(d){
+  if(satDopo[d]!==undefined) return;
+  try{ var raw=await store.get('satdopo:'+d); if(raw){ satDopo[d]=JSON.parse(raw); if(!caricando) renderSat(); satAvviso(); } }catch(e){}
+}
+function satAvviso(){
+  var g=servizioDate(), giorni=[g,shift(g,-1)].filter(function(d){ return satDopo[d] && d!==date; });
+  var el=$('satAvv');
+  el.textContent=giorni.length ? 'Satispay: la serata del '+giorni[0].slice(8)+'/'+giorni[0].slice(5,7)+' è cambiata dopo la chiusura. Aprila per vedere.' : '';
+  el.classList.toggle('hide',!giorni.length);
+}
+function satGiro(){ var g=servizioDate(); [g,shift(g,-1)].forEach(function(d){ satRicorda(d); satControllaDopo(d); }); }
+document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible' && booted) satGiro(); });
+
 /* ============ confronto con i numeri di Passepartout ============
    Contanti che Passepartout si aspetta = incassato meno i pagamenti non in cassa.
    Le spese di cassa lì non sono registrate: si aggiungono ai contanti contati.   */
@@ -1587,7 +1740,7 @@ function datiPsp(){
 function confronto(){
   var p=datiPsp();
   if(!p || !calc.full || !calc.ready) return null;
-  if(!locked && ($('fPos').value==='' || $('fAltri').value==='')) return null;
+  if(!locked && ($('fPos').value==='' || $('fAltri').value==='' || $('fSat').value==='')) return null;
   var elQ=r2(calc.pos-calc.mance+calc.altri), attesi=r2(p.totale-p.fuori);
   var entrati=r2(calc.contato-calc.fondoP-calc.fondoB+calc.uTot);
   return {p:p, elQ:elQ, el:r2(elQ-p.fuori), entrati:entrati, attesi:attesi, cash:r2(entrati-attesi),
@@ -1638,7 +1791,7 @@ function oraStato(){
       return {t:'Bar salvato ✓ Ora la principale', va:'principale', c:'ok'};
     if(turno==='pranzo'){
       if(isDone(cassa,'sera')) return {t:'Giornata chiusa ✓', c:'ok'};
-      return {t: date===today() ? 'Pranzo fatto ✓ Ci vediamo stasera' : 'Pranzo salvato ✓', c:'ok'};
+      return {t: date===servizioDate() ? 'Pranzo fatto ✓ Ci vediamo stasera' : 'Pranzo salvato ✓', c:'ok'};
     }
     if(!isDone(cassa,'pranzo')) return {t:'Salva di nuovo il pranzo', va:'pranzo', c:'warn'};
     return {t:'Giornata chiusa ✓', c:'ok'};
@@ -1671,8 +1824,14 @@ function oraStato(){
       return {t:'Leggi il POS', va:'sumup', c: sumEsito[curKey]?'warn':undefined,
               s: sumEsito[curKey] || 'Premi qui: legge il totale da SumUp.'};
     }
+    if($('fSat').value===''){
+      if(satInCorso===curKey) return {t:'Sto leggendo da Satispay…', s:'Pochi secondi.'};
+      if(satLeggibile(date) && !satEsito[curKey]) return {t:'Leggi Satispay', va:'sat', s:'Premi qui: legge il totale da Satispay.'};
+      return {t:'Scrivi Satispay', va:'satm', c: satEsito[curKey]?'warn':undefined,
+              s:(satEsito[curKey]?satEsito[curKey]+' ':'Apri l\'app Satispay. ')+'Niente? Scrivi 0.'+notte};
+    }
     if($('fAltri').value==='')
-      return {t:'Scrivi Satispay, buoni e bonifici', va:'altri', s:'Apri l\'app Satispay. Niente? Scrivi 0.'+notte};
+      return {t:'Scrivi buoni pasto e bonifici', va:'altri', s:'Niente? Scrivi 0.'};
     var c=confronto(), tol=tolleranza();
     var preleva = sera ? r2((chiusura.takeTot||0)+((barCheck&&chiusuraB)?(chiusuraB.takeTot||0):0)) : 0;
     var poi = preleva>0 ? ' Da prelevare: '+eur(preleva) : '';
@@ -1705,7 +1864,7 @@ function oraStato(){
   return null;
 }
 function renderOra(){
-  hintCorr(); chiediLettura(); renderLeggi(); renderSumup();
+  hintCorr(); chiediLettura(); renderLeggi(); renderSumup(); renderSat();
   var o=oraStato(), b=$('ora');
   oraVai=o?o.va||null:null;
   b.className='ora'+(o?(o.c?' '+o.c:''):' hide');
@@ -1734,6 +1893,8 @@ $('ora').onclick=function(){
   else if(oraVai==='pos') oraMostra('cIncassi','fPos');
   else if(oraVai==='sumup') leggiSumup();
   else if(oraVai==='altri') oraMostra('cIncassi','fAltri');
+  else if(oraVai==='sat') leggiSatispay();
+  else if(oraVai==='satm') oraMostra('cIncassi','fSat');
   else if(oraVai==='nota') oraMostra('cNota','fNota');
   else if(oraVai==='save') oraMostra('cActs','save');
 };
@@ -1746,7 +1907,7 @@ function recalc(){
   var contatoTot = full ? r2(contatoP+contatoB) : contatoP;
 
   var fondoP=num($('fFondo').value), fondoB=num($('fFondoBar').value);
-  var corr=num($('fCorr').value), pos=num($('fPos').value), altri=num($('fAltri').value);
+  var corr=num($('fCorr').value), pos=num($('fPos').value), altri=r2(num($('fSat').value)+num($('fAltri').value));
   var uSera = full ? uscite.reduce(function(s,u){return s+num(u.importo);},0) : 0;
   var uTot  = full ? r2(uSera + uscitePranzo) : 0;
 
@@ -2137,7 +2298,8 @@ function buildSummary(){
     if(calc.pos)   L.push(ln('POS / carte','− '+eur(calc.pos)));
     if(calc.mance) L.push(ln('  di cui mance','+ '+eur(calc.mance)));
     else if(manceSum(mance)) L.push(ln('  (mance segnate)', eur(manceSum(mance))));
-    if(calc.altri) L.push(ln('Altri elettronici','− '+eur(calc.altri)));
+    if(num($('fSat').value)) L.push(ln('Satispay','− '+eur(num($('fSat').value))));
+    if(r2(calc.altri-num($('fSat').value))) L.push(ln('Altri elettronici','− '+eur(r2(calc.altri-num($('fSat').value)))));
     if(calc.uTot){
       L.push(ln('Uscite di cassa','− '+eur(calc.uTot)));
       if(calc.uPranzo)
@@ -2359,11 +2521,11 @@ function stashDraft(){
   if(caricando) return;                  /* schermata a metà: i campi vuoti non sono un conteggio */
   var st={
     qty:clone(qty), uscite:clone(uscite), integ:clone(integ),
-    corr:$('fCorr').value, pos:$('fPos').value, altri:$('fAltri').value,
+    corr:$('fCorr').value, pos:$('fPos').value, altri:$('fAltri').value, sat:$('fSat').value,
     fondoP:$('fFondo').value, fondoB:$('fFondoBar').value, nota:$('fNota').value,
     target:targetOverride, targetB:targetOverrideB, prefill:prefillLabel, snap:formSnap
   };
-  var haQualcosa = contaSnap()!==formSnap || st.corr!=='' || st.pos!=='' || st.altri!=='' ||
+  var haQualcosa = contaSnap()!==formSnap || st.corr!=='' || st.pos!=='' || st.altri!=='' || st.sat!=='' ||
                    uscite.length>0 || st.nota!=='';
   if(haQualcosa) drafts[curKey]=st; else delete drafts[curKey];
 }
@@ -2371,7 +2533,7 @@ function stashDraft(){
 function restoreDraft(st){
   qty=st.qty||{}; uscite=st.uscite||[];
   integ=st.integ||{ principale:{src:'riserva',qty:{}}, bar:{src:'altra',qty:{}} };
-  $('fCorr').value=st.corr; $('fPos').value=st.pos; $('fAltri').value=st.altri;
+  $('fCorr').value=st.corr; $('fPos').value=st.pos; $('fAltri').value=st.altri; $('fSat').value=st.sat||'';
   $('fFondo').value=st.fondoP; if(st.fondoB!==undefined) $('fFondoBar').value=st.fondoB; $('fNota').value=st.nota;
   targetOverride=st.target; targetOverrideB=st.targetB; prefillLabel=st.prefill||''; formSnap=st.snap||'';
 }
@@ -2389,7 +2551,7 @@ async function load(){
   $('msg').textContent='';
   qty={}; uscite=[]; targetOverride=null; targetOverrideB=null; savedBy=''; prefillLabel=''; manceSaved=0;
   integ={ principale:{src:'riserva',qty:{}}, bar:{src:'altra',qty:{}} };
-  $('fNota').value=''; $('fCorr').value=''; $('fPos').value=''; $('fAltri').value='';
+  $('fNota').value=''; $('fCorr').value=''; $('fPos').value=''; $('fAltri').value=''; $('fSat').value='';
 
   var giaSalvato=await store.get(key(cassa,date,turno));
   if(mio!==giroCarico) return;
@@ -2441,7 +2603,7 @@ async function load(){
     function(b){ b.classList.toggle('on',b.dataset.v===turno); });
 
   $('dLbl').textContent=fmtD(date);
-  $('notToday').classList.toggle('hide', date===today());
+  $('notToday').classList.toggle('hide', date===servizioDate() || date===today());
   $('cIncassi').classList.toggle('hide',!full);
   $('cUscite').classList.toggle('hide',!full);
   $('cChiusura').classList.toggle('hide', turno!=='sera');
@@ -2481,6 +2643,11 @@ async function load(){
       $('fCorr').value = (e.corr===undefined||e.corr===null)?'':e.corr;
       $('fPos').value  = (e.pos===undefined ||e.pos===null) ?'':e.pos;
       $('fAltri').value= (e.altri===undefined||e.altri===null)?'':e.altri;
+      /* nel check "altri" è il totale: Satispay si rimette nel suo campo */
+      if(e.satispay && typeof e.satispay.scritto==='number'){
+        $('fSat').value=e.satispay.scritto;
+        $('fAltri').value=r2(num(e.altri)-e.satispay.scritto);
+      }
       $('fNota').value = e.nota||'';
       if(e.target!==undefined && e.target!==null) targetOverride=e.target;
       if(e.targetB!==undefined && e.targetB!==null) targetOverrideB=e.targetB;
@@ -2510,6 +2677,8 @@ async function load(){
   if(liveHist) watchCurrent();
   watchMance();
   caricando=false; chiediLettura();
+  renderSat(); satAvviso();
+  if(locked && turno==='sera' && isFull()){ satRicorda(date); satControllaDopo(date); }
 }
 
 /* ===================== fondo di ieri sera: avviso e nuovi tentativi ===================== */
@@ -2531,7 +2700,7 @@ function renderFondoWarn(){
 }
 function formVergine(){
   return !locked && sumQty(qty)===0 && $('fCorr').value==='' && $('fPos').value==='' &&
-         $('fAltri').value==='' && uscite.length===0 && $('fNota').value==='';
+         $('fAltri').value==='' && $('fSat').value==='' && uscite.length===0 && $('fNota').value==='';
 }
 function scheduleFondoRetry(){
   clearTimeout(fondoRetryT);
@@ -2584,6 +2753,11 @@ async function doSave(){
     if(!conBar) p.senzaBar=true;
     p.atteso=calc.atteso; p.diff=calc.diff; p.mance=calc.mance||0;
     var ps=datiPsp(); if(ps) p.psp=ps;
+    var sd0=satDati();
+    if($('fSat').value!=='' || sd0){
+      p.satispay={scritto:num($('fSat').value), letto:sd0?sd0.letto:null};
+      if(sd0){ p.satispay.rimborsi=sd0.rimborsi; p.satispay.n=sd0.n; p.satispay.altri=sd0.altri; p.satispay.ora=sd0.ora; }
+    }
     if(turno==='sera'){
       p.keep=chiusura.keep;  p.keepTot=chiusura.keepTot;  p.takeTot=chiusura.takeTot;  p.target=targetOverride;
       p.keepB=chiusuraB.keep;p.keepTotB=chiusuraB.keepTot;p.takeTotB=chiusuraB.takeTot;p.targetB=targetOverrideB;
@@ -2907,15 +3081,21 @@ function openConfirm(){
   } else {
     h+='<div class="row"><span class="k">Contante contato</span><span class="v">'+eur(calc.contatoP)+'</span></div>';
   }
-  if(date!==today())
+  if(turno==='sera' && satEsito[curKey])
+    h+='<div class="tip" style="margin-top:10px">'+esc(satEsito[curKey])+'</div>';
+  if(date!==servizioDate() && date!==today())
     h+='<div class="tip" style="margin-top:10px">Attenzione: stai salvando su una data che non è oggi.</div>';
   $('csBody').innerHTML=h;
   $('confirmSave').classList.remove('hide');
 }
-$('save').onclick=function(){ if(locked || caricando || $('save').disabled) return; openConfirm(); };
+$('save').onclick=async function(){
+  if(locked || caricando || satInCorso || $('save').disabled) return;
+  if(!(await satRiletturaSera())) return;
+  openConfirm();
+};
 $('csNo').onclick=function(){ $('confirmSave').classList.add('hide'); };
 $('csYes').onclick=async function(){ $('confirmSave').classList.add('hide'); await doSave(); };
-$('notToday').onclick=function(){ vaiGiorno(today()); };
+$('notToday').onclick=function(){ vaiGiorno(servizioDate()); };
 
 /* ============ giorni passati ============
    Oggi (e fino alle 4 la serata di ieri) è libero, come una serata di ieri mai chiusa.
@@ -3220,8 +3400,8 @@ Array.prototype.forEach.call(document.querySelectorAll('#segT button'),
    dal pranzo, altrimenti resterebbe quello della giornata prima */
 $('prev').onclick=function(){ vaiGiorno(shift(date,-1)); };
 $('next').onclick=function(){ vaiGiorno(shift(date,1)); };
-$('today').onclick=function(){ vaiGiorno(today()); };
-['fCorr','fPos','fAltri','fFondo','fFondoBar'].forEach(function(i){ $(i).oninput=recalc; });
+$('today').onclick=function(){ vaiGiorno(servizioDate()); };
+['fCorr','fPos','fSat','fAltri','fFondo','fFondoBar'].forEach(function(i){ $(i).oninput=recalc; });
 /* un numero scritto a mano vince sempre; campo svuotato = si torna a leggerlo */
 $('fCorr').oninput=function(){
   if(this.value===''){ delete corrMano[curKey]; delete corrLetto[curKey]; }
@@ -3380,7 +3560,7 @@ function guidaVoci(){
   var pranzo=['Conta i soldi: scrivi solo quanti pezzi'], sera=['Conta i soldi nel cassetto'];
   if(capo){
     pranzo.push(aRichiesta()?'Corrispettivi: apri la Chiusura giornaliera su Passepartout, poi premi Leggi':'Corrispettivi: Passepartout, Chiusura giornaliera',conSumup()?'POS: premi Leggi da SumUp':'POS: dal terminale, sezione vendite',
-                'Altri: Satispay, buoni pasto, bonifici','Segna le spese, se ce ne sono');
+                'Satispay: premi Leggi da Satispay','Altri: buoni pasto, bonifici','Segna le spese, se ce ne sono');
     sera.push(aRichiesta()?'Rileggi gli incassi di tutto il giorno':'Controlla gli incassi di tutto il giorno','Segna le spese, se ce ne sono');
   }
   pranzo.push('Premi Salva check');
@@ -3994,7 +4174,7 @@ function renderTagliSet(){
 function applicaTagli(nuovi){
   if(JSON.stringify(nuovi.slice().sort())===JSON.stringify(spenti.slice().sort())) return;
   var toccato = !locked && (contaSnap()!==formSnap || $('fCorr').value!=='' || $('fPos').value!=='' ||
-                $('fAltri').value!=='' || uscite.length>0 || $('fNota').value!=='');
+                $('fAltri').value!=='' || $('fSat').value!=='' || uscite.length>0 || $('fNota').value!=='');
   spenti=nuovi.slice();
   drafts={};
   if(!$('viewSet').classList.contains('hide')) renderTagliSet();
@@ -4194,7 +4374,7 @@ onAuthStateChanged(fbAuth, async function(user){
   booted=true;
 
   await withTimeout(sincronizzaOra(),3000,null);
-  date=today(); passatoFino=0;
+  date=servizioDate(); passatoFino=0;
   var s=await store.get('soglia'); if(s){ soglia=num(s); $('fSoglia').value=soglia; }
   var tg=leggiTagli(await store.get('tagli')); if(tg) spenti=tg;
   var bu=leggiBar(await store.get('barinuso')); if(bu!==null) barInUso=bu;
@@ -4210,6 +4390,7 @@ onAuthStateChanged(fbAuth, async function(user){
   try{ await load(); renderDone(); }catch(e){ console.error(e); caricando=false; }
   startLive();
   startAperturaWatch();
+  satGiro();
 });
 })();
 
