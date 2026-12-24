@@ -441,7 +441,11 @@ html.big .verd .big{font-size:1.5rem;}
   display:flex;align-items:center;justify-content:center;padding:16px;}
 body.aprlock{overflow:hidden;}
 #leggiRiga{padding:4px 0 8px;}
-#leggiBtn,#sumupBtn{width:100%;padding:12px;border-radius:10px;border:2px solid var(--ink);background:var(--card);color:var(--ink);font:inherit;font-weight:700;cursor:pointer;}
+#leggiBtn,#sumupBtn{min-height:40px;padding:8px 14px;border-radius:10px;border:2px solid var(--ink);background:var(--card);color:var(--ink);font:inherit;font-weight:700;cursor:pointer;}
+#leggiBtn.piccolo,#sumupBtn.piccolo{border-width:1px;border-color:var(--rule);font-size:.75rem;padding:6px 10px;}
+.fld .lb{flex:1;min-width:0;}
+.amano{border:none;background:none;padding:2px 0;font:inherit;font-size:.71rem;color:var(--faint);text-decoration:underline;cursor:pointer;}
+.fld input[readonly]{background:var(--bg);}
 #leggiBtn:disabled,#sumupBtn:disabled{opacity:.55;cursor:progress;}
 #leggiMsg,#sumupMsg{margin-top:6px;font-size:.8rem;font-weight:600;color:#8a5a12;}
 #avvPranzo{position:fixed;inset:0;z-index:97;background:rgba(31,29,24,.6);display:flex;align-items:center;justify-content:center;padding:16px;}
@@ -839,21 +843,19 @@ body.aprlock{overflow:hidden;}
     <div class="card" id="cIncassi">
       <div class="chead"><h2 id="incTitle">Incassi</h2></div>
       <div class="fld">
-        <label>Corrispettivi <small id="corrHint"></small></label>
-        <span class="cur">€</span><input type="number" id="fCorr" step="0.01" inputmode="decimal" placeholder="0,00">
+        <div class="lb"><label>Corrispettivi <small id="corrHint"></small></label>
+          <button type="button" class="amano hide" id="corrAMano">Scrivi a mano (PIN)</button></div>
+        <button type="button" id="leggiBtn" class="hide">Leggi da Passepartout</button>
+        <span class="cur" id="corrCur">€</span><input type="number" id="fCorr" step="0.01" inputmode="decimal" placeholder="0,00" readonly>
       </div>
-      <div id="leggiRiga" class="hide">
-        <button type="button" id="leggiBtn">Leggi da Passepartout</button>
-        <div id="leggiMsg" class="hide" role="status"></div>
-      </div>
+      <div id="leggiRiga" class="hide"><div id="leggiMsg" class="hide" role="status"></div></div>
       <div class="fld">
-        <label>POS / carte <small id="posHint">dal terminale POS, sezione vendite</small></label>
-        <span class="cur">€</span><input type="number" id="fPos" step="0.01" inputmode="decimal" placeholder="0,00">
+        <div class="lb"><label>POS / carte <small id="posHint">dal terminale POS, sezione vendite</small></label>
+          <button type="button" class="amano hide" id="posAMano">Scrivi a mano (PIN)</button></div>
+        <button type="button" id="sumupBtn" class="hide">Leggi da SumUp</button>
+        <span class="cur" id="posCur">€</span><input type="number" id="fPos" step="0.01" inputmode="decimal" placeholder="0,00" readonly>
       </div>
-      <div id="sumupRiga" class="hide">
-        <button type="button" id="sumupBtn">Leggi da SumUp</button>
-        <div id="sumupMsg" class="hide" role="status"></div>
-      </div>
+      <div id="sumupRiga" class="hide"><div id="sumupMsg" class="hide" role="status"></div></div>
       <div class="row hide" id="manRow">
         <span class="k">Mance nel POS<small id="manRowHint">già dentro POS e corrispettivi: non cambiano i conti</small></span>
         <span class="v" id="manVal">€ 0,00</span>
@@ -1003,7 +1005,7 @@ body.aprlock{overflow:hidden;}
 </div>
 
 <div class="foot">
-  <div id="appVer" style="font-weight:800">Quadra — versione v2.6</div>
+  <div id="appVer" style="font-weight:800">Quadra — versione v3</div>
 </div>
 </div>
 
@@ -1458,13 +1460,40 @@ function segnaLettura(e, scrivi){
 
 /* ---- lettura a richiesta: una fotografia quando si preme il tasto ---- */
 var inLettura=null, esitoDi={}, lettT=null;
+/* corrispettivi e POS si leggono col tasto, che sta al posto della casella:
+   a mano si scrive solo col PIN del titolare */
+var aMano={};
+function renderCampo(campo,cur,btn,link,puo,qui,occupato,da){
+  var inp=$(campo), libero=!locked && !!aMano[curKey+'|'+campo];
+  var tasto=puo && !locked && isFull(), vuoto=inp.value==='';
+  var soloTasto=tasto && vuoto && !libero;
+  inp.classList.toggle('hide',soloTasto); $(cur).classList.toggle('hide',soloTasto);
+  inp.readOnly=!libero;
+  var b=$(btn);
+  b.classList.toggle('hide',!tasto);
+  b.classList.toggle('piccolo',!vuoto);
+  b.disabled=occupato;
+  b.textContent = qui ? 'Sto leggendo…' : (vuoto ? 'Leggi da '+da : 'Rileggi');
+  $(link).classList.toggle('hide', locked || libero);
+}
+async function scriviAMano(campo){
+  if(locked || caricando) return;
+  var k=curKey;
+  if(!aMano[k+'|'+campo]){
+    if(!(await requirePin('Scrivi a mano','Serve il PIN del titolare'))) return;
+    if(k!==curKey || locked) return;
+    aMano[k+'|'+campo]=true; renderOra();
+  }
+  $(campo).focus();
+}
+$('corrAMano').onclick=function(){ scriviAMano('fCorr'); };
+$('posAMano').onclick=function(){ scriviAMano('fPos'); };
 function renderLeggi(){
   var si=aRichiesta() && !locked && isFull();
+  var qui=!!inLettura && inLettura===curKey;
+  renderCampo('fCorr','corrCur','leggiBtn','corrAMano',aRichiesta(),qui,!!inLettura,'Passepartout');
   $('leggiRiga').classList.toggle('hide',!si);
   if(!si) return;
-  var qui=!!inLettura && inLettura===curKey;
-  $('leggiBtn').disabled=!!inLettura;
-  $('leggiBtn').textContent = qui ? 'Sto leggendo…' : 'Leggi da Passepartout';
   var t=esitoDi[curKey]||'';
   $('leggiMsg').textContent=t; $('leggiMsg').classList.toggle('hide',!t || qui);
 }
@@ -1474,7 +1503,7 @@ function leggiAdesso(){
   clearTimeout(lettT);
   lettT=setTimeout(function(){
     if(!inLettura) return;
-    esitoDi[inLettura]='Nessuna risposta: riprova, oppure scrivi il numero a mano.';
+    esitoDi[inLettura]='Nessuna risposta: riprova, o chiama il titolare.';
     inLettura=null; renderLeggi(); renderOra();
   },45000);
   renderLeggi(); renderOra();
@@ -1506,39 +1535,39 @@ $('leggiBtn').onclick=leggiAdesso;
 var sumInCorso=null, sumEsito={}, sumLetto={};
 function conSumup(){ return !!(window.quadraHost && window.quadraHost.sumup); }
 function renderSumup(){
-  var qui=sumInCorso===curKey;
+  var qui=!!sumInCorso && sumInCorso===curKey;
+  renderCampo('fPos','posCur','sumupBtn','posAMano',conSumup(),qui,!!sumInCorso,'SumUp');
   $('sumupRiga').classList.toggle('hide', !(conSumup() && isFull() && !locked));
-  $('sumupBtn').disabled=!!sumInCorso;
-  $('sumupBtn').textContent = qui ? 'Sto leggendo…' : 'Leggi da SumUp';
   var t=sumEsito[curKey]||'';
   $('sumupMsg').textContent=t; $('sumupMsg').classList.toggle('hide',!t || qui);
   var l=sumLetto[curKey];
   $('posHint').textContent = (l && l.v===$('fPos').value)
     ? 'letto da SumUp alle '+l.ora+' · '+l.n+(l.n===1?' pagamento':' pagamenti')
-    : 'dal terminale POS, sezione vendite';
+    : (conSumup() && !locked ? 'i pagamenti con carta del giorno' : 'dal terminale POS, sezione vendite');
 }
 async function leggiSumup(){
   if(!conSumup() || locked || !isFull() || sumInCorso || caricando) return;
   var k=curKey, giorno=date, e;
-  sumInCorso=k; delete sumEsito[k]; renderSumup();
+  sumInCorso=k; delete sumEsito[k]; renderOra();
   var scade;
   try{
     e=await Promise.race([window.quadraHost.sumup(giorno), new Promise(function(ok){
-      scade=setTimeout(function(){ ok({motivo:'Nessuna risposta: riprova, oppure scrivi il numero a mano'}); },60000); })]);
+      scade=setTimeout(function(){ ok({motivo:'Nessuna risposta: riprova, o chiama il titolare'}); },60000); })]);
   }catch(x){ e={motivo:'Lettura da SumUp non riuscita'}; }
   clearTimeout(scade);
   sumInCorso=null;
   /* se nel frattempo si è cambiata schermata, il numero non si scrive altrove */
-  if(k!==curKey || caricando || locked || !isFull()){ renderSumup(); return; }
+  if(k!==curKey || caricando || locked || !isFull()){ renderOra(); return; }
   var gm=giorno.slice(8)+'/'+giorno.slice(5,7);
   if(!e || e.motivo) sumEsito[k]=((e&&e.motivo)||'Lettura da SumUp non riuscita')+'.';
   else if(e.data!==giorno) sumEsito[k]='SumUp ha risposto per un altro giorno: riprova.';
-  else if(!(e.totale>0)) sumEsito[k]='SumUp non ha pagamenti con carta il '+gm+'. Se è giusto, scrivi 0.';
   else {
-    $('fPos').value=e.totale.toFixed(2);
+    /* lo staff non può scrivere: se non ci sono pagamenti si mette zero, dicendolo */
+    $('fPos').value=Math.max(0,e.totale).toFixed(2);
     var d=new Date(adessoMs());
     sumLetto[k]={v:$('fPos').value, n:e.n, ora:('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)};
-    if(e.online>0) sumEsito[k]='Non contati '+eur(e.online)+' pagati online.';
+    if(!(e.totale>0)) sumEsito[k]='SumUp non ha pagamenti con carta il '+gm+': ho scritto 0.';
+    if(e.online>0) sumEsito[k]=(sumEsito[k]?sumEsito[k]+' ':'')+'Non contati '+eur(e.online)+' pagati online.';
   }
   recalc();
 }
@@ -1631,19 +1660,24 @@ function oraStato(){
     }
     if($('fCorr').value==='' && lettore() && !corrMano[curKey])
       return {t:'Apri la Chiusura giornaliera', va:'corr', c: letturaNota?'warn':undefined,
-              s: letturaNota || 'Su Passepartout: il totale lo scrive Quadra. Se non compare, scrivilo tu.'};
+              s: letturaNota || 'Su Passepartout: il totale lo scrive Quadra. Se non compare, chiama il titolare.'};
     if($('fCorr').value==='')
-      return {t:'Scrivi i corrispettivi', va:'corr',
-              s:'Passepartout → Chiusura giornaliera → Totale incassato'+(sera?' di tutto il giorno':'')};
-    if($('fPos').value==='')
-      return {t:'Scrivi il totale POS', va:'pos', s:'Terminale POS → sezione vendite. Niente? Scrivi 0.'+notte};
+      return {t:'Mancano i corrispettivi', va:'corr',
+              s:'Si leggono col tasto da Quadra sul PC. A mano serve il PIN del titolare.'};
+    if($('fPos').value===''){
+      if(!conSumup()) return {t:'Manca il totale POS', va:'pos',
+              s:'Si legge col tasto da Quadra sul PC. A mano serve il PIN del titolare.'+notte};
+      if(sumInCorso===curKey) return {t:'Sto leggendo da SumUp…', s:'Pochi secondi.'};
+      return {t:'Leggi il POS', va:'sumup', c: sumEsito[curKey]?'warn':undefined,
+              s: sumEsito[curKey] || 'Premi qui: legge il totale da SumUp.'};
+    }
     if($('fAltri').value==='')
       return {t:'Scrivi Satispay, buoni e bonifici', va:'altri', s:'Apri l\'app Satispay. Niente? Scrivi 0.'+notte};
     var c=confronto(), tol=tolleranza();
     var preleva = sera ? r2((chiusura.takeTot||0)+((barCheck&&chiusuraB)?(chiusuraB.takeTot||0):0)) : 0;
     var poi = preleva>0 ? ' Da prelevare: '+eur(preleva) : '';
     if(c && c.corrDiverso)
-      return {t:'Corrispettivi diversi da Passepartout', va:'corr', c:'warn',
+      return {t:'Corrispettivi diversi da Passepartout', va:aRichiesta()?'leggi':'corr', c:'warn',
               s:'Passepartout segna '+eur(c.p.totale)+', qui c\'è '+eur(calc.corr)+'.'};
     /* soldi mancanti: l'avviso resta fino al salvataggio, anche sotto soglia e a nota scritta */
     if(calc.diff<=-(tol-0.005)){
@@ -1698,6 +1732,7 @@ $('ora').onclick=function(){
   else if(oraVai==='leggi') leggiAdesso();
   else if(oraVai==='corr') oraMostra('cIncassi','fCorr');
   else if(oraVai==='pos') oraMostra('cIncassi','fPos');
+  else if(oraVai==='sumup') leggiSumup();
   else if(oraVai==='altri') oraMostra('cIncassi','fAltri');
   else if(oraVai==='nota') oraMostra('cNota','fNota');
   else if(oraVai==='save') oraMostra('cActs','save');
@@ -2347,7 +2382,7 @@ async function load(){
   stashDraft();                                  /* conserva ciò che si stava compilando */
   /* se intanto parte un altro caricamento, questo si ferma: vale solo l'ultimo */
   var mio=++giroCarico;
-  caricando=true; letturaNota=''; pspAperto=null;
+  caricando=true; letturaNota=''; pspAperto=null; aMano={};
   var C=CASSE[cassa], full=C.full;
   curKey=draftKey(cassa,date,turno);
   mostraTorna();
@@ -3344,9 +3379,9 @@ function guidaVoci(){
   var blocco=['Conta i soldi nel cassetto','Premi Verifica','Non torna? Scrivi una nota','Premi Salva e sblocca'];
   var pranzo=['Conta i soldi: scrivi solo quanti pezzi'], sera=['Conta i soldi nel cassetto'];
   if(capo){
-    pranzo.push(aRichiesta()?'Corrispettivi: apri la Chiusura giornaliera su Passepartout, poi premi Leggi':'Corrispettivi: Passepartout, Chiusura giornaliera','POS: dal terminale, sezione vendite',
+    pranzo.push(aRichiesta()?'Corrispettivi: apri la Chiusura giornaliera su Passepartout, poi premi Leggi':'Corrispettivi: Passepartout, Chiusura giornaliera',conSumup()?'POS: premi Leggi da SumUp':'POS: dal terminale, sezione vendite',
                 'Altri: Satispay, buoni pasto, bonifici','Segna le spese, se ce ne sono');
-    sera.push('Scrivi gli incassi di tutto il giorno','Segna le spese, se ce ne sono');
+    sera.push(aRichiesta()?'Rileggi gli incassi di tutto il giorno':'Controlla gli incassi di tutto il giorno','Segna le spese, se ce ne sono');
   }
   pranzo.push('Premi Salva check');
   sera.push('Togli quello che dice Preleva','Fondo basso? Premi Proponi i tagli','Premi Salva check');
