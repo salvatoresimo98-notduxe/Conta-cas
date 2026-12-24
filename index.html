@@ -441,9 +441,9 @@ html.big .verd .big{font-size:1.5rem;}
   display:flex;align-items:center;justify-content:center;padding:16px;}
 body.aprlock{overflow:hidden;}
 #leggiRiga{padding:4px 0 8px;}
-#leggiBtn{width:100%;padding:12px;border-radius:10px;border:2px solid var(--ink);background:var(--card);color:var(--ink);font:inherit;font-weight:700;cursor:pointer;}
-#leggiBtn:disabled{opacity:.55;cursor:progress;}
-#leggiMsg{margin-top:6px;font-size:.8rem;font-weight:600;color:#8a5a12;}
+#leggiBtn,#sumupBtn{width:100%;padding:12px;border-radius:10px;border:2px solid var(--ink);background:var(--card);color:var(--ink);font:inherit;font-weight:700;cursor:pointer;}
+#leggiBtn:disabled,#sumupBtn:disabled{opacity:.55;cursor:progress;}
+#leggiMsg,#sumupMsg{margin-top:6px;font-size:.8rem;font-weight:600;color:#8a5a12;}
 #avvPranzo{position:fixed;inset:0;z-index:97;background:rgba(31,29,24,.6);display:flex;align-items:center;justify-content:center;padding:16px;}
 .fondowarn{background:var(--amber-bg);color:var(--amber);border-radius:11px;padding:11px 13px;
   font-size:.84rem;font-weight:700;line-height:1.45;margin:0 0 12px;}
@@ -847,11 +847,15 @@ body.aprlock{overflow:hidden;}
         <div id="leggiMsg" class="hide" role="status"></div>
       </div>
       <div class="fld">
-        <label>POS / carte <small>dal terminale POS, sezione vendite</small></label>
+        <label>POS / carte <small id="posHint">dal terminale POS, sezione vendite</small></label>
         <span class="cur">€</span><input type="number" id="fPos" step="0.01" inputmode="decimal" placeholder="0,00">
       </div>
+      <div id="sumupRiga" class="hide">
+        <button type="button" id="sumupBtn">Leggi da SumUp</button>
+        <div id="sumupMsg" class="hide" role="status"></div>
+      </div>
       <div class="row hide" id="manRow">
-        <span class="k">Mance nel POS<small id="manRowHint">registrate col pulsante in alto: non sono incasso</small></span>
+        <span class="k">Mance nel POS<small id="manRowHint">già dentro POS e corrispettivi: non cambiano i conti</small></span>
         <span class="v" id="manVal">€ 0,00</span>
       </div>
       <div class="fld">
@@ -999,7 +1003,7 @@ body.aprlock{overflow:hidden;}
 </div>
 
 <div class="foot">
-  <div id="appVer" style="font-weight:800">Quadra — versione v2.3</div>
+  <div id="appVer" style="font-weight:800">Quadra — versione v2.5</div>
 </div>
 </div>
 
@@ -1498,6 +1502,48 @@ function riceviEsito(e){
 }
 $('leggiBtn').onclick=leggiAdesso;
 
+/* ---- totale carte da SumUp (solo dentro Quadra per PC) ---- */
+var sumInCorso=null, sumEsito={}, sumLetto={};
+function conSumup(){ return !!(window.quadraHost && window.quadraHost.sumup); }
+function renderSumup(){
+  var qui=sumInCorso===curKey;
+  $('sumupRiga').classList.toggle('hide', !(conSumup() && isFull() && !locked));
+  $('sumupBtn').disabled=!!sumInCorso;
+  $('sumupBtn').textContent = qui ? 'Sto leggendo…' : 'Leggi da SumUp';
+  var t=sumEsito[curKey]||'';
+  $('sumupMsg').textContent=t; $('sumupMsg').classList.toggle('hide',!t || qui);
+  var l=sumLetto[curKey];
+  $('posHint').textContent = (l && l.v===$('fPos').value)
+    ? 'letto da SumUp alle '+l.ora+' · '+l.n+(l.n===1?' pagamento':' pagamenti')
+    : 'dal terminale POS, sezione vendite';
+}
+async function leggiSumup(){
+  if(!conSumup() || locked || !isFull() || sumInCorso || caricando) return;
+  var k=curKey, giorno=date, e;
+  sumInCorso=k; delete sumEsito[k]; renderSumup();
+  var scade;
+  try{
+    e=await Promise.race([window.quadraHost.sumup(giorno), new Promise(function(ok){
+      scade=setTimeout(function(){ ok({motivo:'Nessuna risposta: riprova, oppure scrivi il numero a mano'}); },60000); })]);
+  }catch(x){ e={motivo:'Lettura da SumUp non riuscita'}; }
+  clearTimeout(scade);
+  sumInCorso=null;
+  /* se nel frattempo si è cambiata schermata, il numero non si scrive altrove */
+  if(k!==curKey || caricando || locked || !isFull()){ renderSumup(); return; }
+  var gm=giorno.slice(8)+'/'+giorno.slice(5,7);
+  if(!e || e.motivo) sumEsito[k]=((e&&e.motivo)||'Lettura da SumUp non riuscita')+'.';
+  else if(e.data!==giorno) sumEsito[k]='SumUp ha risposto per un altro giorno: riprova.';
+  else if(!(e.totale>0)) sumEsito[k]='SumUp non ha pagamenti con carta il '+gm+'. Se è giusto, scrivi 0.';
+  else {
+    $('fPos').value=e.totale.toFixed(2);
+    var d=new Date(adessoMs());
+    sumLetto[k]={v:$('fPos').value, n:e.n, ora:('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)};
+    if(e.online>0) sumEsito[k]='Non contati '+eur(e.online)+' pagati online.';
+  }
+  recalc();
+}
+$('sumupBtn').onclick=leggiSumup;
+
 /* ============ confronto con i numeri di Passepartout ============
    Contanti che Passepartout si aspetta = incassato meno i pagamenti non in cassa.
    Le spese di cassa lì non sono registrate: si aggiungono ai contanti contati.   */
@@ -1615,7 +1661,7 @@ function oraStato(){
               s:(c.el>0 ? eur(c.el)+' pagati col POS risultano contanti su Passepartout.'
                         : eur(-c.el)+' pagati in contanti risultano POS o altri su Passepartout.')+' Poi premi Salva check.'+poi};
     if(calc.diff>soglia && !$('fNota').value.trim())
-      return {t:'Ci sono '+eur(calc.diff)+' in più', va:'nota', c:'warn', s:'Ricontrolla importi e mance POS. Se non torna, scrivi una nota.'};
+      return {t:'Ci sono '+eur(calc.diff)+' in più', va:'nota', c:'warn', s:'Ricontrolla gli importi. Se non torna, scrivi una nota.'};
   }
   if(!$('save').disabled){
     var via = turno==='sera' ? r2((chiusura.takeTot||0)+((full&&barCheck&&chiusuraB)?(chiusuraB.takeTot||0):0)) : 0;
@@ -1625,7 +1671,7 @@ function oraStato(){
   return null;
 }
 function renderOra(){
-  hintCorr(); chiediLettura(); renderLeggi();
+  hintCorr(); chiediLettura(); renderLeggi(); renderSumup();
   var o=oraStato(), b=$('ora');
   oraVai=o?o.va||null:null;
   b.className='ora'+(o?(o.c?' '+o.c:''):' hide');
@@ -1687,11 +1733,14 @@ function recalc(){
     $('tTot').textContent=eur(contatoTot);
   } else { $('cTotale').classList.add('hide'); }
 
-  /* la mancia pagata col POS è dentro il totale POS ma non è incasso:
-     si toglie dal POS, altrimenti comparirebbe come eccedenza */
-  var manceEff = full ? Math.min(manceUsate(), pos) : 0;
+  /* la mancia è battuta come servizio: è già dentro POS e corrispettivi,
+     quindi NON si toglie. Solo i check salvati prima della v2.4 la tolgono
+     ancora, per restare come erano quando sono stati chiusi. */
+  var manceEff = (full && locked) ? Math.min(manceSaved, pos) : 0;
   $('manRow').classList.toggle('hide', !(full && (manceEff>0 || mance.length)));
-  $('manVal').textContent = eur(full ? manceUsate() : 0);
+  $('manVal').textContent = eur(full ? (manceEff>0 ? manceSaved : manceSum(mance)) : 0);
+  $('manRowHint').textContent = manceEff>0 ? 'check salvato col vecchio calcolo: tolte dal POS'
+                                           : 'già dentro POS e corrispettivi: non cambiano i conti';
   var atteso = full ? r2(fondoP+fondoB+corr-(pos-manceEff)-altri-uTot) : null;
   var diff   = full ? r2(contatoTot-atteso) : null;
   /* regola ferma: la chiusura serale non parte senza il check
@@ -1753,6 +1802,7 @@ function recalc(){
   if(turno==='sera') renderChiusura();
   renderConfronto();
   renderPsp();
+  renderSumup();
   if(view==='guided') renderGuided();
   renderOra();
 }
@@ -2051,6 +2101,7 @@ function buildSummary(){
     L.push(ln('Corrispettivi', eur(calc.corr)));
     if(calc.pos)   L.push(ln('POS / carte','− '+eur(calc.pos)));
     if(calc.mance) L.push(ln('  di cui mance','+ '+eur(calc.mance)));
+    else if(manceSum(mance)) L.push(ln('  (mance segnate)', eur(manceSum(mance))));
     if(calc.altri) L.push(ln('Altri elettronici','− '+eur(calc.altri)));
     if(calc.uTot){
       L.push(ln('Uscite di cassa','− '+eur(calc.uTot)));
@@ -3297,10 +3348,10 @@ function guidaVoci(){
   v.push({k:'p',w:'Pranzo',t:'Chiudi il pranzo',p:pranzo,n:'Si salva dalle 17:30'+((capo&&bar)?', dopo il bar':'')});
   v.push({k:'m2',w:'17:45',t:'Ricontrolla il cassetto',p:blocco,n:'Parte solo dopo la chiusura del pranzo'});
   v.push({k:'s',w:'Sera',t:'Chiudi la giornata',p:sera,n:capo?'POS e Satispay dopo mezzanotte sono di stasera':''});
-  v.push({g:'Quando serve',k:'t',t:'Mancia col POS',p:['Premi ＋ Mancia POS','Scrivi solo l\'importo'],n:'Se non la segni, i conti non tornano'});
+  v.push({g:'Quando serve',k:'t',t:'Mancia col POS',p:['Premi ＋ Mancia POS','Scrivi solo l\'importo'],n:capo?'Se la dai in contanti dal cassetto, segna anche l\'uscita':'Resta nello storico mance'});
   if(capo) v.push({k:'u',t:'Spesa o acconto',p:['Spesa: ＋ Uscita e scrivi per cosa','Anticipo: ＋ Acconto e scegli il nome'],n:'Segnale tutte, anche di pochi euro'});
   v.push({g:'Qualcosa non va?',k:'x',t:'Non mi fa salvare',p:salva,n:''});
-  if(capo) v.push({k:'y',t:'I conti non tornano',p:['Riconta i soldi','Hai segnato tutte le spese?','Hai segnato le mance POS?','Controlla gli orari dopo mezzanotte'],n:'Ancora niente? Scrivilo nella nota'});
+  if(capo) v.push({k:'y',t:'I conti non tornano',p:['Riconta i soldi','Hai segnato tutte le spese?','Mance date dal cassetto segnate come uscita?','Controlla gli orari dopo mezzanotte'],n:'Ancora niente? Scrivilo nella nota'});
   v.push({k:'z',t:'Ho sbagliato',p:['Premi Sblocca: serve il PIN del titolare','Correggi','Premi Salva check'],n:'Resta registrata anche la versione di prima'});
   return v;
 }
@@ -3907,8 +3958,8 @@ function applicaTagli(nuovi){
 
 /* ===================== mance POS =====================
    Un documento per ogni mancia: due dispositivi che registrano insieme
-   non si sovrascrivono. La mancia sta già nel totale POS: nel calcolo
-   del contante atteso si toglie dal POS.                              */
+   non si sovrascrivono. La mancia è battuta come servizio, quindi sta già sia
+   nel POS sia nei corrispettivi: serve allo storico, non al calcolo.   */
 var SERVIZIO_FINE_ORA=4;      /* dopo mezzanotte, fino alle 4, vale per il giorno prima */
 function servizioDate(){ return minutiDi(adessoMs())<SERVIZIO_FINE_ORA*60 ? shift(today(),-1) : today(); }
 function manceSum(list){
