@@ -209,7 +209,7 @@ body.guided.glast .hist,body.guided.glast .foot{display:block;}
 #gfoot .btn.p{flex:1;}
 
 /* ============ impostazioni vista ============ */
-#viewSet,#confirmSave,#satAsk{position:fixed;inset:0;z-index:96;background:rgba(31,29,24,.5);
+#viewSet,#confirmSave,#satAsk,#arkView{position:fixed;inset:0;z-index:96;background:rgba(31,29,24,.5);
   display:flex;align-items:center;justify-content:center;padding:16px;}
 .vsl{font-size:.72rem;font-weight:800;color:var(--faint);margin-bottom:6px;}
 .vsseg{width:100%;}
@@ -449,6 +449,12 @@ body.aprlock{overflow:hidden;}
 #leggiBtn:disabled,#sumupBtn:disabled,#satBtn:disabled{opacity:.55;cursor:progress;}
 #leggiMsg,#sumupMsg,#satMsg{margin-top:6px;font-size:.8rem;font-weight:600;color:#8a5a12;}
 #satMsg .allarme{color:#8c1c13;}
+#arkView .gbox{max-height:90vh;display:flex;flex-direction:column;}
+#arkView .gbody{overflow:auto;}
+.arkg{border-bottom:1px solid var(--rule);}
+.arkg>button{display:flex;justify-content:space-between;gap:10px;width:100%;min-height:46px;align-items:center;border:none;background:none;font:inherit;color:var(--ink);cursor:pointer;padding:6px 0;text-align:left;}
+.arkg .row small{display:block;font-size:.72rem;color:var(--faint);font-weight:500;}
+.arkg .row .v{text-align:right;}
 #avvPranzo{position:fixed;inset:0;z-index:97;background:rgba(31,29,24,.6);display:flex;align-items:center;justify-content:center;padding:16px;}
 .fondowarn{background:var(--amber-bg);color:var(--amber);border-radius:11px;padding:11px 13px;
   font-size:.84rem;font-weight:700;line-height:1.45;margin:0 0 12px;}
@@ -586,12 +592,22 @@ body.aprlock{overflow:hidden;}
       <div id="vsDati">
         <div class="vsl" style="margin-top:18px">Dati salvati</div>
         <div class="pinbtns"><button id="wipe" style="color:#a3262a">Cancella tutti i dati</button></div>
-        <div class="vsd" id="wipeMsg">Elimina check, storico e fondo lasciato. Non si possono recuperare. Serve il PIN.</div>
+        <div class="vsd" id="wipeMsg">Elimina check, storico e fondo lasciato. Non si possono recuperare. Serve il PIN. L'archivio resta.</div>
+        <div class="vsl" style="margin-top:18px">Archivio</div>
+        <div class="pinbtns"><button id="arkBtn">Controlla le schede</button></div>
+        <div class="vsd" id="arkMsg">Una scheda per giornata, scritta da sola. Serve il PIN.</div>
       </div>
     </div>
   </div>
 </div>
 
+<div id="arkView" class="hide">
+  <div class="gbox" style="max-width:520px">
+    <div class="ghead"><div><div class="gtitle">Archivio</div></div></div>
+    <div class="gbody" id="arkBody"></div>
+    <div class="gfoot"><button class="gnav p" id="arkChiudi">Chiudi</button></div>
+  </div>
+</div>
 <div id="satAsk" class="hide">
   <div class="gbox" style="max-width:400px">
     <div class="ghead"><div><div class="gtitle">Satispay</div></div></div>
@@ -1020,7 +1036,7 @@ body.aprlock{overflow:hidden;}
 </div>
 
 <div class="foot">
-  <div id="appVer" style="font-weight:800">Quadra — versione v1</div>
+  <div id="appVer" style="font-weight:800">Quadra — versione v1.1</div>
 </div>
 </div>
 
@@ -2762,6 +2778,7 @@ async function doSave(){
     if(!conBar) p.senzaBar=true;
     p.atteso=calc.atteso; p.diff=calc.diff; p.mance=calc.mance||0;
     var ps=datiPsp(); if(ps) p.psp=ps;
+    var pl=sumLetto[curKey] || (savedDoc && savedDoc.posLetto); if(pl) p.posLetto=pl;
     var sd0=satDati();
     if($('fSat').value!=='' || sd0){
       p.satispay={scritto:num($('fSat').value), letto:sd0?sd0.letto:null};
@@ -2820,7 +2837,7 @@ async function doSave(){
   await withTimeout(wHist,2000,null);
   savedBy=me; savedDoc=p;
   delete drafts[sk];
-  if(curKey!==sk){ kvCacheAt=0; renderDone(); renderHist(); return; }
+  if(curKey!==sk){ kvCacheAt=0; renderDone(); renderHist(); if(sc==='principale') archDopo(key(sc,sd,st),sd,JSON.stringify(p)); return; }
   delete drafts[curKey];
   kvCacheAt=0;                       /* archivi da ricaricare alla prossima apertura */
   manceSaved = calc.full ? (calc.mance||0) : 0;   /* il check salvato tiene le mance di quel momento */
@@ -2829,7 +2846,12 @@ async function doSave(){
     : esito ? 'Check salvato.' : 'Check salvato su questo dispositivo: si sincronizza appena torna la connessione.';
   showShare(); renderHist(); renderVersioni();
   gStep=99; renderGuided();
+  if(calc.full) archDopo(key(sc,sd,st),sd,JSON.stringify(p));
 };
+function archDopo(id,giorno,raw){
+  var appena={}; appena[docId(id)]=raw;
+  setTimeout(function(){ archivioAggiorna({appena:appena, giorno:giorno}); },800);
+}
 
 /* ===================== ruolo ===================== */
 function applyRole(){
@@ -3439,7 +3461,7 @@ $('soSalva').onclick=async function(){
 };
 /* solo dalle Impostazioni: PIN e poi un secondo tocco, senza finestre di sistema */
 var wipeArmato=false, wipeT=null;
-var WIPE_TXT='Elimina check, storico e fondo lasciato. Non si possono recuperare. Serve il PIN.';
+var WIPE_TXT='Elimina check, storico e fondo lasciato. Non si possono recuperare. Serve il PIN. L\'archivio resta.';
 function disarmaWipe(testo){
   wipeArmato=false; clearTimeout(wipeT);
   $('wipe').textContent='Cancella tutti i dati';
@@ -4354,6 +4376,190 @@ $('manArcBtn').onclick=openManArc;
 $('maClose').onclick=function(){ $('manArc').classList.add('hide'); };
 $('manArc').onclick=function(e){ if(e.target===$('manArc')) $('manArc').classList.add('hide'); };
 
+/* ============ archivio: una scheda per ogni giornata di servizio ============
+   La scheda si ricava sempre dalle chiusure salvate: scriverla la sera, recuperare quelle vecchie,
+   aggiornarla dopo una correzione e riprovare dopo un errore sono la stessa operazione.
+   La scrive solo il titolare. «Cancella tutti i dati» non la tocca.                          */
+var ARCH_FINESTRA=45, archCoda=Promise.resolve(), archUltimo=0, archErrore='';
+function archMem(){ try{ return JSON.parse(localStorage.getItem('quadra:archivio'))||{}; }catch(e){ return {}; } }
+function archSegna(o){ try{ localStorage.setItem('quadra:archivio',JSON.stringify(o)); }catch(e){} }
+/* un dato che manca resta vuoto: mai zero, mai inventato */
+function aN(v){ return (typeof v==='number' && isFinite(v)) ? r2(v) : null; }
+function aPiu(a,b){ a=aN(a); b=aN(b); return (a===null && b===null) ? null : r2((a||0)+(b||0)); }
+function aJ(raw){ try{ return JSON.parse(raw); }catch(e){ return null; } }
+function aVoci(e,turno,acconti){
+  return ((e&&e.uscite)||[]).filter(function(u){ return (u.tipo==='acconto')===acconti && num(u.importo); })
+    .map(function(u){ var v={importo:r2(num(u.importo)), turno:turno}; v[acconti?'nome':'motivo']=u.motivo||''; return v; });
+}
+function aSoldi(e){
+  var sat=e.satispay ? aN(e.satispay.scritto) : null, altri=aN(e.altri);
+  return { corrispettivi:aN(e.corr), pos:aN(e.pos), satispay:sat,
+           altri:(sat!==null && altri!==null) ? r2(altri-sat) : altri,
+           satispayDentroAltri: sat===null && altri>0 };
+}
+function aLetture(e){
+  var o={corrispettivi:null, pos:null, satispay:null};
+  if(e.psp && aN(e.psp.totale)!==null) o.corrispettivi={letto:aN(e.psp.totale), salvato:aN(e.corr), ora:e.psp.ora||null};
+  if(e.posLetto && e.posLetto.v!=='') o.pos={letto:aN(num(e.posLetto.v)), salvato:aN(e.pos), ora:e.posLetto.ora||null};
+  if(e.satispay && aN(e.satispay.letto)!==null)
+    o.satispay={letto:aN(e.satispay.letto), salvato:aN(e.satispay.scritto), ora:e.satispay.ora||null};
+  return o;
+}
+function aContato(e){ var t=aN(e.contatoTot); return t!==null ? t : aN(e.contato); }
+function aPrima(e,turno){
+  return ((e&&e.prima)||[]).map(function(v){
+    return { turno:turno, ora:v.ts||null, chi:v.by||null, corrispettivi:aN(v.corr), pos:aN(v.pos), altri:aN(v.altri),
+             uscite:aN(v.uTot), contato:aN(v.contato), differenza:aN(v.diff), nota:v.nota||'' }; });
+}
+function costruisciScheda(giorno,sera,pranzo,mance){
+  var e=sera||{}, c=aContato(e), fondo=aPiu(e.fondoP,e.fondoB), u=aN(e.uTot);
+  var mTot=mance.length ? manceSum(mance) : (sera ? aN(sera.mance) : (pranzo ? aN(pranzo.mance) : null));
+  var voci=function(acc){ return aVoci(pranzo,'pranzo',acc).concat(aVoci(sera,'sera',acc)); };
+  var s=aSoldi(e);
+  return {
+    giorno:giorno, schema:1,
+    stato: !sera ? 'incompleta' : (sera.riaperto ? 'sbloccata' : 'completa'),
+    corrispettivi:s.corrispettivi, pos:s.pos, satispay:s.satispay, altri:s.altri, satispayDentroAltri:s.satispayDentroAltri,
+    contantiIncassati: (c!==null && fondo!==null && u!==null) ? r2(c-fondo+u) : null,
+    uscite:voci(false), acconti:voci(true), usciteTotale:u, mance:mTot,
+    fondoIniziale:fondo, prelevato:aPiu(e.takeTot,e.takeTotB), fondoLasciato:aPiu(e.keepTot,e.keepTotB),
+    atteso:aN(e.atteso), contato:c, differenza:aN(e.diff),
+    nota: sera ? (sera.nota||'') : null, chi: e.by||null, ora: e.ts||null,
+    letture: sera ? aLetture(sera) : null,
+    pranzo: pranzo ? Object.assign(aSoldi(pranzo), { contato:aContato(pranzo), differenza:aN(pranzo.diff),
+             nota:pranzo.nota||'', chi:pranzo.by||null, ora:pranzo.ts||null, letture:aLetture(pranzo) }) : null,
+    correzioni: aPrima(pranzo,'pranzo').concat(aPrima(sera,'sera'))
+  };
+}
+/* legge solo dal server: con i dati parziali della memoria locale si scriverebbero schede sbagliate */
+async function aLeggi(q){
+  var snap=await withTimeout(getDocs(q),15000,null);
+  if(!snap || (snap.metadata && snap.metadata.fromCache)) throw new Error('senza rete');
+  var out=[]; snap.forEach(function(d){ out.push({id:d.id, d:d.data()}); });
+  return out;
+}
+async function archivia_giorni(da,a,appena){
+  var chk=await aLeggi(query(collection(fbDb,'kv'), orderBy('__name__'),
+        startAt('chk_principale_'+da), endAt('chk_principale_'+a+'\uf8ff')));
+  var man=await aLeggi(query(collection(fbDb,'kv'), orderBy('__name__'),   /* senza tetto: nel recupero servono tutte */
+        startAt('mancia_'+da), endAt('mancia_'+a+'\uf8ff')));
+  var arc=await aLeggi(query(collection(fbDb,'archivio'), orderBy('__name__'), startAt(da), endAt(a)));
+  var giorni={}, vecchie={}, mance={}, oggi=servizioDate(), scritte=0;
+  function metti(id,raw){
+    var m=id.match(/^chk_principale_(\d{4}-\d{2}-\d{2})_(pranzo|sera)$/); if(!m) return;
+    var e=aJ(raw); if(!e || m[1]<da || m[1]>a) return;
+    (giorni[m[1]]=giorni[m[1]]||{})[m[2]]=e;
+  }
+  chk.forEach(function(x){ metti(x.id,x.d.v); });
+  Object.keys(appena||{}).forEach(function(id){ metti(id,appena[id]); });
+  man.forEach(function(x){
+    var m=x.id.match(/^mancia_(\d{4}-\d{2}-\d{2})_/), e=aJ(x.d.v);
+    if(m && e) (mance[m[1]]=mance[m[1]]||[]).push(e);
+  });
+  arc.forEach(function(x){ vecchie[x.id]=x.d; });
+  var lista=Object.keys(giorni).sort();
+  for(var i=0;i<lista.length;i++){
+    var g=lista[i], v=vecchie[g], G=giorni[g];
+    if(!G.sera && g>=oggi) continue;                        /* la giornata è ancora aperta */
+    if(v && G.sera && G.sera.riaperto) continue;            /* sbloccata: si aspetta il nuovo salvataggio */
+    if(v && v.stato!=='incompleta' && !G.sera) continue;    /* una scheda completa non torna indietro */
+    var scheda=costruisciScheda(g,G.sera,G.pranzo,mance[g]||[]);
+    var firma=await sha256(JSON.stringify(scheda));
+    if(v && v.firma===firma) continue;
+    if(v){
+      /* prima si mette via la versione di prima (si può solo aggiungere) */
+      try{ await withTimeout(setDoc(doc(fbDb,'archivio',g,'versioni',String(v.aggiornata||0)),v),8000,null); }
+      catch(x){ var gia=await getDoc(doc(fbDb,'archivio',g,'versioni',String(v.aggiornata||0))); if(!gia.exists()) throw x; }
+    }
+    scheda.firma=firma; scheda.aggiornata=Math.round(adessoMs());
+    await withTimeout(setDoc(doc(fbDb,'archivio',g),scheda),8000,null);
+    scritte++;
+  }
+  return scritte;
+}
+/* una alla volta; se non riesce, ci si riprova alla prossima apertura */
+function archivioAggiorna(opzioni){
+  var o=opzioni||{};
+  var passo=archCoda.then(async function(){
+    if(isStaff || !fbAuth.currentUser) return;
+    var m=archMem(), oggi=servizioDate(), daFare=m.daFare||[];
+    try{
+      var tutto=o.tutto || !m.recupero;
+      var da=tutto ? '2020-01-01' : shift(oggi,-ARCH_FINESTRA);
+      await archivia_giorni(da,oggi,o.appena);
+      if(o.giorno && o.giorno<da) await archivia_giorni(o.giorno,o.giorno,o.appena);
+      if(!tutto) for(var i=0;i<daFare.length;i++) if(daFare[i]<da) await archivia_giorni(daFare[i],daFare[i]);
+      m=archMem(); m.recupero=1; m.daFare=[]; archSegna(m);
+      archErrore=''; archUltimo=Date.now();
+    }catch(x){
+      console.warn('archivio:',x&&x.message||x);
+      archErrore=(x&&x.code==='permission-denied') ? 'Il database rifiuta la scrittura: controlla le regole.'
+                 : 'Non riesco ad aggiornare l\'archivio: riprovo più tardi.';
+      if(o.giorno){ m=archMem(); m.daFare=(m.daFare||[]).filter(function(d){return d!==o.giorno;}).concat([o.giorno]).slice(-60); archSegna(m); }
+    }
+  });
+  archCoda=passo.catch(function(){});
+  return passo;
+}
+document.addEventListener('visibilitychange',function(){
+  if(document.visibilityState==='visible' && booted && Date.now()-archUltimo>600000) archivioAggiorna();
+});
+
+/* ---- controllo delle schede (solo titolare, sotto PIN) ---- */
+function aE(v){ return v===null || v===undefined ? '—' : eur(v); }
+function aOra(t){ return t ? new Date(t).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—'; }
+function aRiga(k,v){ return '<div class="row"><span class="k">'+k+'</span><span class="v">'+v+'</span></div>'; }
+function aDettaglio(x){
+  var p=x.pranzo, h='';
+  var due=function(k,c){ return aRiga(k, aE(x[c])+(p?'<small>pranzo '+aE(p[c])+'</small>':'')); };
+  h+=due('Corrispettivi','corrispettivi')+due('POS','pos')+due('Satispay','satispay')+due('Altri elettronici','altri');
+  if(x.satispayDentroAltri) h+='<div class="vsd">Chiusura vecchia: Satispay è dentro «Altri».</div>';
+  h+=aRiga('Contanti incassati',aE(x.contantiIncassati));
+  h+=aRiga('Uscite',(x.uscite||[]).length ? x.uscite.map(function(u){ return esc(u.motivo||'senza causale')+' '+eur(u.importo); }).join('<br>') : '—');
+  h+=aRiga('Acconti',(x.acconti||[]).length ? x.acconti.map(function(u){ return esc(u.nome||'senza nome')+' '+eur(u.importo); }).join('<br>') : '—');
+  h+=aRiga('Mance (già dentro)',aE(x.mance))+aRiga('Fondo iniziale',aE(x.fondoIniziale))+aRiga('Prelevato',aE(x.prelevato))+
+     aRiga('Fondo lasciato',aE(x.fondoLasciato))+aRiga('Atteso',aE(x.atteso))+aRiga('Contato',aE(x.contato))+
+     aRiga('Differenza',x.differenza===null?'—':sgn(x.differenza))+
+     (p?aRiga('Differenza a pranzo',p.differenza===null?'—':sgn(p.differenza)):'')+
+     aRiga('Nota',esc(x.nota||'—'))+aRiga('Salvata da',(whoName(x.chi)||'—')+' · '+aOra(x.ora));
+  var L=x.letture||{};
+  [['Corrispettivi letti',L.corrispettivi],['POS letto',L.pos],['Satispay letto',L.satispay]].forEach(function(c){
+    h+=aRiga(c[0], c[1] ? eur(c[1].letto)+' → '+aE(c[1].salvato)+'<small>alle '+esc(c[1].ora||'—')+'</small>' : '—');
+  });
+  if((x.correzioni||[]).length) h+=aRiga('Corretta',x.correzioni.length+(x.correzioni.length===1?' volta':' volte'));
+  return h;
+}
+async function archivioMostra(){
+  $('arkBody').innerHTML='<div class="vsd">Aggiorno le schede…</div>';
+  $('arkView').classList.remove('hide');
+  await archivioAggiorna({tutto:true});
+  try{
+    var tutte=await aLeggi(query(collection(fbDb,'archivio'), orderBy('__name__'), startAt('2020-01-01'), endAt('9999')));
+    tutte.reverse();
+    var h=(archErrore?'<div class="tip">'+esc(archErrore)+'</div>':'')+'<div class="vsd">'+tutte.length+
+      (tutte.length===1?' scheda':' schede')+'. Tocca un giorno per vedere tutto.</div>';
+    h+=tutte.slice(0,62).map(function(t,i){
+      var x=t.d;
+      return '<div class="arkg"><button type="button" data-i="'+i+'"><b>'+fmtD(x.giorno)+'</b><span>'+
+        (x.stato==='incompleta'?'incompleta':aE(x.corrispettivi)+' · '+(x.differenza===null?'—':(Math.abs(x.differenza)<0.005?'✓':sgn(x.differenza))))+
+        '</span></button><div class="hide">'+aDettaglio(x)+'</div></div>';
+    }).join('');
+    $('arkBody').innerHTML=h;
+  }catch(x){ $('arkBody').innerHTML='<div class="tip">'+esc(archErrore||'Serve la connessione per vedere le schede.')+'</div>'; }
+}
+$('arkBtn').onclick=async function(){
+  if(isStaff) return;
+  await loadPin();
+  if(!pinData){ $('arkMsg').textContent='Per l\'archivio serve un PIN: impostalo qui sopra, o controlla la connessione.'; return; }
+  if(!(await requirePin('Archivio','Serve il PIN del titolare'))) return;
+  $('viewSet').classList.add('hide');
+  archivioMostra();
+};
+$('arkChiudi').onclick=function(){ $('arkView').classList.add('hide'); $('arkBody').innerHTML=''; };
+$('arkBody').onclick=function(ev){
+  var b=ev.target.closest('button[data-i]'); if(b) b.nextElementSibling.classList.toggle('hide');
+};
+
 /* ===================== avvio ===================== */
 loadPrefs(); applyView();      /* prima del login: vale anche per la schermata di accesso */
 var booted=false;
@@ -4400,6 +4606,7 @@ onAuthStateChanged(fbAuth, async function(user){
   startLive();
   startAperturaWatch();
   satGiro();
+  archivioAggiorna();
 });
 })();
 
