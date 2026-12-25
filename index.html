@@ -870,9 +870,9 @@ body.aprlock{overflow:hidden;}
         <span class="v" id="manVal">€ 0,00</span>
       </div>
       <div class="fld hide" id="satFld">
-        <div class="lb"><label>Satispay <small id="satHint">i pagamenti Satispay del giorno</small></label></div>
+        <div class="lb"><label>Satispay <small id="satHint">i pagamenti Satispay del giorno</small></label><button type="button" class="amano hide" id="satAMano">Scrivi a mano</button></div>
         <button type="button" id="satBtn" class="hide">Leggi da Satispay</button>
-        <span class="cur">€</span><input type="number" id="fSat" step="0.01" inputmode="decimal" placeholder="0,00">
+        <span class="cur" id="satCur">€</span><input type="number" id="fSat" step="0.01" inputmode="decimal" placeholder="0,00">
       </div>
       <div id="satRiga" class="hide"><div id="satMsg" role="status"></div></div>
       <div class="fld">
@@ -1020,7 +1020,7 @@ body.aprlock{overflow:hidden;}
 </div>
 
 <div class="foot">
-  <div id="appVer" style="font-weight:800">Quadra — versione v3.1</div>
+  <div id="appVer" style="font-weight:800">Quadra — versione v1</div>
 </div>
 </div>
 
@@ -1592,9 +1592,11 @@ $('sumupBtn').onclick=leggiSumup;
    La chiave non sta qui: la tiene la funzione su Cloudflare, che sa solo leggere il totale di una serata.
    Il numero letto si può sempre correggere a mano; si salvano quello letto e quello scritto. */
 var SATISPAY_URL='https://quadra-satispay.quadra-35137088.workers.dev';
-var satLetto={}, satEsito={}, satInCorso=null, satDopo={}, satControllato={};
+var satScrivi={}, satLetto={}, satEsito={}, satInCorso=null, satDopo={}, satControllato={};
 function satOra(t){ var d=new Date(t); return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
-function satLeggibile(d){ var g=servizioDate(); return !!SATISPAY_URL && (d===g || d===shift(g,-1)); }
+/* 72 ore: la serata in corso e le due prima (la funzione su Cloudflare applica la stessa regola) */
+function satGiorni(){ var g=servizioDate(); return [g,shift(g,-1),shift(g,-2)]; }
+function satLeggibile(d){ return !!SATISPAY_URL && satGiorni().indexOf(d)>=0; }
 function satDati(){
   var salvati=savedDoc && savedDoc.satispay;
   return locked ? (salvati||null) : (satLetto[curKey] || salvati || null);
@@ -1622,6 +1624,10 @@ function renderSat(){
   var puo=full && !locked && satLeggibile(date);
   var qui=satInCorso===curKey;
   var b=$('satBtn');
+  /* finché è vuoto, al posto della cifra c'è il tasto; a mano si scrive sempre, senza PIN */
+  var soloTasto=puo && $('fSat').value==='' && !satScrivi[curKey] && !satEsito[curKey];
+  $('fSat').classList.toggle('hide',soloTasto); $('satCur').classList.toggle('hide',soloTasto);
+  $('satAMano').classList.toggle('hide',!soloTasto);
   b.classList.toggle('hide',!puo);
   b.classList.toggle('piccolo',$('fSat').value!=='');
   b.disabled=!!satInCorso;
@@ -1675,6 +1681,9 @@ async function leggiSatispay(){
   recalc();
 }
 $('satBtn').onclick=leggiSatispay;
+$('satAMano').onclick=function(){ if(locked || caricando) return; satScrivi[curKey]=true; renderOra(); $('fSat').focus(); };
+/* mentre si cancella e riscrive, il campo non deve sparire */
+$('fSat').addEventListener('input',function(){ satScrivi[curKey]=true; });
 /* prima di salvare la sera si rilegge: un pagamento arrivato dopo non deve perdersi */
 async function satRiletturaSera(){
   if(turno!=='sera' || !isFull() || locked || !satLeggibile(date)) return true;
@@ -1718,12 +1727,12 @@ async function satRicorda(d){
   try{ var raw=await store.get('satdopo:'+d); if(raw){ satDopo[d]=JSON.parse(raw); if(!caricando) renderSat(); satAvviso(); } }catch(e){}
 }
 function satAvviso(){
-  var g=servizioDate(), giorni=[g,shift(g,-1)].filter(function(d){ return satDopo[d] && d!==date; });
+  var giorni=satGiorni().filter(function(d){ return satDopo[d] && d!==date; });
   var el=$('satAvv');
   el.textContent=giorni.length ? 'Satispay: la serata del '+giorni[0].slice(8)+'/'+giorni[0].slice(5,7)+' è cambiata dopo la chiusura. Aprila per vedere.' : '';
   el.classList.toggle('hide',!giorni.length);
 }
-function satGiro(){ var g=servizioDate(); [g,shift(g,-1)].forEach(function(d){ satRicorda(d); satControllaDopo(d); }); }
+function satGiro(){ satGiorni().forEach(function(d){ satRicorda(d); satControllaDopo(d); }); }
 document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible' && booted) satGiro(); });
 
 /* ============ confronto con i numeri di Passepartout ============
