@@ -81,6 +81,12 @@ header{background:var(--card);border-bottom:1px solid var(--rule);position:stick
 .dcell input:focus{border-color:var(--ink);background:var(--bg);}
 .dsub{font-family:'JetBrains Mono',monospace;font-size:.7rem;color:var(--faint);line-height:1;min-height:.8em;}
 .dsub.has{color:var(--soft);font-weight:600;}
+.dsub.err{color:var(--red);font-weight:700;line-height:1.3;text-align:center;}
+.dcell.bad{border-color:var(--red);}
+.dcell input.imp{width:58px;border-color:var(--rule);}
+.dcell.bad input.imp{border-color:var(--red);color:var(--red);}
+.dunit{font-weight:800;font-size:1rem;margin-left:-2px;}
+.dgrid.euro{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));}
 .tot{display:flex;justify-content:space-between;align-items:baseline;margin-top:11px;padding-top:10px;border-top:1.5px solid var(--ink);font-weight:800;font-size:.86rem;}
 .tot .v{font-family:'JetBrains Mono',monospace;font-size:1.08rem;}
 
@@ -244,6 +250,8 @@ body.guided.glast .hist,body.guided.glast .foot{display:block;}
 html.big{font-size:18px;}
 html.big .dstep{width:40px;height:40px;font-size:1.3rem;}
 html.big .dcell input{width:54px;height:40px;font-size:1.15rem;}
+html.big .dcell input.imp{width:72px;}
+html.big .dgrid.euro{grid-template-columns:repeat(auto-fill,minmax(190px,1fr));}
 html.big .dgrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));}
 html.big .fld input{height:46px;font-size:1.1rem;width:132px;}
 html.big .urow input.m,html.big .urow input.i,html.big .urow select{height:44px;}
@@ -657,6 +665,14 @@ body.dbaperta{overflow:hidden;}
           <button id="pinDel">Rimuovi</button>
         </div>
         <div class="vsd">Vale su tutti i dispositivi.</div>
+      </div>
+      <div id="vsMonete">
+        <div class="vsl" style="margin-top:18px">Monete</div>
+        <div class="seg vsseg" id="vsMoneteSeg">
+          <button data-v="pezzi">A pezzi</button>
+          <button data-v="euro">In euro (contamonete)</button>
+        </div>
+        <div class="vsd">In euro: nelle caselle delle monete si scrive l'importo letto sul contamonete e Quadra calcola i pezzi. Le banconote restano a pezzi. Vale su tutti i dispositivi.</div>
       </div>
       <div id="vsDati">
         <div class="vsl" style="margin-top:18px">Dati salvati</div>
@@ -1108,7 +1124,7 @@ body.dbaperta{overflow:hidden;}
 </div>
 
 <div class="foot">
-  <div id="appVer" style="font-weight:800">Quadra — versione v1.4</div>
+  <div id="appVer" style="font-weight:800">Quadra — versione v1.5</div>
 </div>
 </div>
 
@@ -1398,19 +1414,99 @@ function renderPrefill(){
 }
 $('prefillClear').onclick=function(){
   if(locked)return;
-  qty={}; prefillLabel='';
+  qty={}; monErr={}; prefillLabel='';
   buildGrid(); renderPrefill(); recalc();
 };
+
+/* ===================== monete in euro (contamonete) =====================
+   Cambia solo il modo di scrivere: in memoria e nel database restano i pezzi. */
+var inEuro=false;                 /* di partenza si conta a pezzi */
+var monErr={}, aprMonErr={};      /* importi non divisibili: {taglio: testo scritto} */
+var ERR_MONETA='C\'è una moneta sbagliata, ricontrolla';
+function haErr(m){ return Object.keys(m).length>0; }
+function leggiMonete(raw){
+  if(!raw) return null;
+  try{ var o=JSON.parse(raw); if(o && typeof o.euro==='boolean') return o.euro; }catch(e){}
+  return null;
+}
+function impTxt(c){ return c%100 ? (c/100).toFixed(2).replace('.',',') : String(c/100); }
+/* dal testo scritto ai centesimi; null se non è un importo */
+function centesimi(txt){
+  var t=String(txt).replace(/[€\s]/g,'');
+  if(t.indexOf(',')>=0) t=t.replace(/\./g,'').replace(',','.');
+  else if(/^\d{1,3}(\.\d{3})+$/.test(t)) t=t.replace(/\./g,'');
+  if(t==='') return 0;
+  if(!/^(\d+(\.\d{0,2})?|\.\d{1,2})$/.test(t)) return null;
+  return Math.round(parseFloat(t)*100);
+}
+/* casella di una moneta in cui si scrivono gli euro.
+   o = {pezzi(), metti(n), err, cambiato()} */
+function cellaEuro(v,o){
+  var moneta=Math.round(v*100), attesa=null;
+  var cell=document.createElement('div'); cell.className='dcell coin';
+  var tag=document.createElement('span'); tag.className='dtag'; tag.textContent=dLab(v);
+  var ctrl=document.createElement('div'); ctrl.className='dctrl';
+  var mi=document.createElement('button'); mi.className='dstep'; mi.textContent='−';
+  mi.setAttribute('aria-label','Togli una moneta da '+dLab(v));
+  var inp=document.createElement('input'); inp.type='text'; inp.inputMode='decimal'; inp.className='imp';
+  inp.autocomplete='off'; inp.placeholder='0'; inp.dataset.d=String(v);
+  inp.setAttribute('aria-label','Euro in monete da '+dLab(v));
+  var un=document.createElement('span'); un.className='dunit'; un.textContent='€';
+  var pl=document.createElement('button'); pl.className='dstep'; pl.textContent='+';
+  pl.setAttribute('aria-label','Aggiungi una moneta da '+dLab(v));
+  var sub=document.createElement('span'); sub.className='dsub';
+  function mostra(avvisa){
+    var sbagliato=o.err[v]!==undefined, q=o.pezzi();
+    cell.classList.toggle('on',!sbagliato && q>0);
+    cell.classList.toggle('bad',sbagliato && avvisa);
+    if(sbagliato){ sub.className='dsub err'; sub.textContent=avvisa?ERR_MONETA:''; return; }
+    sub.className='dsub'+(q?' has':'');
+    sub.textContent=q ? impTxt(q*moneta)+' € = '+q+(q===1?' pezzo':' pezzi') : '';
+  }
+  function leggi(subito){
+    clearTimeout(attesa);
+    var c=centesimi(inp.value);
+    if(c!==null && c%moneta===0){ delete o.err[v]; o.metti(c/moneta); mostra(true); }
+    else {
+      o.err[v]=inp.value; o.metti(0); mostra(subito);
+      if(!subito) attesa=setTimeout(function(){ mostra(true); },700);   /* lascia finire di scrivere */
+    }
+    o.cambiato();
+  }
+  function passo(segno){
+    var c=centesimi(inp.value);
+    if(c===null || c+segno*moneta<0) return;
+    c+=segno*moneta; inp.value=c?impTxt(c):''; leggi(true);
+  }
+  mi.onclick=function(){ if(mi.closest('#grid') && locked) return; passo(-1); };
+  pl.onclick=function(){ if(pl.closest('#grid') && locked) return; passo(1); };
+  inp.oninput=function(){ leggi(false); };
+  inp.onblur=function(){ if(o.err[v]!==undefined) mostra(true); };
+  inp.onfocus=function(){ setTimeout(function(){ try{ inp.select(); }catch(e){} },0); };
+  inp.value = o.err[v]!==undefined ? o.err[v] : (o.pezzi()>0 ? impTxt(o.pezzi()*moneta) : '');
+  ctrl.appendChild(mi); ctrl.appendChild(inp); ctrl.appendChild(un); ctrl.appendChild(pl);
+  cell.appendChild(tag); cell.appendChild(ctrl); cell.appendChild(sub);
+  mostra(true);
+  return cell;
+}
 
 /* ===================== griglia conteggio ===================== */
 function buildGrid(){
   var g=$('grid'); g.innerHTML='';
   function group(vals,cls,label){
-    vals=vals.filter(function(v){ return attivo(v) || qty[v]>0; });
+    vals=vals.filter(function(v){ return attivo(v) || qty[v]>0 || monErr[v]!==undefined; });
     if(!vals.length) return;
     var l=document.createElement('div'); l.className='glab'; l.textContent=label; g.appendChild(l);
-    var grid=document.createElement('div'); grid.className='dgrid';
+    var euro = inEuro && cls==='coin';
+    if(euro) l.textContent=label+' — scrivi gli euro';
+    var grid=document.createElement('div'); grid.className='dgrid'+(euro?' euro':'');
     vals.forEach(function(v){
+      if(euro){
+        qty[v]=qty[v]||0;
+        grid.appendChild(cellaEuro(v,{err:monErr, pezzi:function(){ return qty[v]||0; },
+          metti:function(n){ qty[v]=n; }, cambiato:recalc}));
+        recalc(); return;
+      }
       var cell=document.createElement('div'); cell.className='dcell '+cls;
       var tag=document.createElement('span'); tag.className='dtag'; tag.textContent=dLab(v);
       var ctrl=document.createElement('div'); ctrl.className='dctrl';
@@ -1424,11 +1520,13 @@ function buildGrid(){
       function upd(){
         var q=Math.max(0,parseInt(inp.value,10)||0);
         qty[v]=q; sub.textContent=q?eur(q*v):''; sub.className='dsub'+(q?' has':'');
-        cell.classList.toggle('on',q>0); recalc();
+        cell.classList.toggle('on',q>0);
+        if(monErr[v]!==undefined){ sub.className='dsub err'; sub.textContent='Avevi scritto '+monErr[v]+' €: ricontrolla'; }
+        recalc();
       }
-      mi.onclick=function(){ if(locked)return; inp.value=Math.max(0,(parseInt(inp.value,10)||0)-1)||''; upd(); };
-      pl.onclick=function(){ if(locked)return; inp.value=(parseInt(inp.value,10)||0)+1; upd(); };
-      inp.oninput=upd;
+      mi.onclick=function(){ if(locked)return; delete monErr[v]; inp.value=Math.max(0,(parseInt(inp.value,10)||0)-1)||''; upd(); };
+      pl.onclick=function(){ if(locked)return; delete monErr[v]; inp.value=(parseInt(inp.value,10)||0)+1; upd(); };
+      inp.oninput=function(){ delete monErr[v]; upd(); };
       ctrl.appendChild(mi); ctrl.appendChild(inp); ctrl.appendChild(pl);
       cell.appendChild(tag); cell.appendChild(ctrl); cell.appendChild(sub);
       grid.appendChild(cell); upd();
@@ -1910,6 +2008,7 @@ function oraStato(){
   if(fondoErr) return {t:'Aspetta: sto leggendo il fondo di ieri', c:'warn'};
   if(turno==='sera' && !refPranzo) return {t:'Prima salva il pranzo', va:'pranzo', c:'warn'};
   if(full && conBar && !barCheck) return {t:'Prima salva il bar', va:'bar', c:'warn'};
+  if(haErr(monErr)) return {t:ERR_MONETA, va:'conta', c:'warn'};
   if(calc.contatoP<=0) return {t:'Conta i soldi nel cassetto', va:'conta'};
   if(full){
     var sera=(turno==='sera');
@@ -2096,8 +2195,9 @@ function recalc(){
   $('sLbl').textContent=soglia;
   var presto = !locked && pranzoPresto();
   $('save').dataset.presto = presto?'1':'';
-  if(!locked) $('save').textContent = presto?'Si salva dalle 17:30':'Salva check';
-  $('save').disabled = locked || presto || !ready || (needNote && !$('fNota').value.trim());
+  var moneteKo = haErr(monErr);
+  if(!locked) $('save').textContent = presto?'Si salva dalle 17:30':(moneteKo?'Ricontrolla le monete':'Salva check');
+  $('save').disabled = locked || presto || !ready || moneteKo || (needNote && !$('fNota').value.trim());
 
   calc={contatoP:contatoP,contatoB:contatoB,contato:contatoTot,
         fondoP:fondoP,fondoB:fondoB,corr:corr,pos:pos,altri:altri,mance:manceEff,
@@ -2629,18 +2729,18 @@ function stashDraft(){
   if(!curKey || locked) return;          /* un check salvato non è una bozza */
   if(caricando) return;                  /* schermata a metà: i campi vuoti non sono un conteggio */
   var st={
-    qty:clone(qty), uscite:clone(uscite), integ:clone(integ),
+    qty:clone(qty), monErr:clone(monErr), uscite:clone(uscite), integ:clone(integ),
     corr:$('fCorr').value, pos:$('fPos').value, altri:$('fAltri').value, sat:$('fSat').value,
     fondoP:$('fFondo').value, fondoB:$('fFondoBar').value, nota:$('fNota').value,
     target:targetOverride, targetB:targetOverrideB, prefill:prefillLabel, snap:formSnap
   };
   var haQualcosa = contaSnap()!==formSnap || st.corr!=='' || st.pos!=='' || st.altri!=='' || st.sat!=='' ||
-                   uscite.length>0 || st.nota!=='';
+                   uscite.length>0 || st.nota!=='' || haErr(monErr);
   if(haQualcosa) drafts[curKey]=st; else delete drafts[curKey];
 }
 
 function restoreDraft(st){
-  qty=st.qty||{}; uscite=st.uscite||[];
+  qty=st.qty||{}; monErr=st.monErr||{}; uscite=st.uscite||[];
   integ=st.integ||{ principale:{src:'riserva',qty:{}}, bar:{src:'altra',qty:{}} };
   $('fCorr').value=st.corr; $('fPos').value=st.pos; $('fAltri').value=st.altri; $('fSat').value=st.sat||'';
   $('fFondo').value=st.fondoP; if(st.fondoB!==undefined) $('fFondoBar').value=st.fondoB; $('fNota').value=st.nota;
@@ -2658,7 +2758,7 @@ async function load(){
   curKey=draftKey(cassa,date,turno);
   mostraTorna();
   $('msg').textContent='';
-  qty={}; uscite=[]; targetOverride=null; targetOverrideB=null; savedBy=''; prefillLabel=''; manceSaved=0;
+  qty={}; monErr={}; uscite=[]; targetOverride=null; targetOverrideB=null; savedBy=''; prefillLabel=''; manceSaved=0;
   integ={ principale:{src:'riserva',qty:{}}, bar:{src:'altra',qty:{}} };
   $('fNota').value=''; $('fCorr').value=''; $('fPos').value=''; $('fAltri').value=''; $('fSat').value='';
 
@@ -2985,7 +3085,7 @@ function vis(id){ var e=$(id); return e && !e.classList.contains('hide'); }
 
 function guidedSteps(){
   var st=[];
-  st.push({t:'Conta il contante', s:'Inserisci le quantità per ogni taglio', els:['cConta','cPromemoria']});
+  st.push({t:'Conta il contante', s: inEuro ? 'Banconote a pezzi, monete in euro' : 'Inserisci le quantità per ogni taglio', els:['cConta','cPromemoria']});
   if(vis('cIncassi')) st.push({t:'Incassi', s:'Corrispettivi, POS e altri pagamenti', els:['cIncassi']});
   if(vis('cUscite'))  st.push({t:'Uscite e acconti', s:'Soldi usciti dal cassetto senza una vendita', els:['cUscite']});
   var ver=['cTotale','cPsp','cConfronto','cChiusura'].filter(vis);
@@ -3174,7 +3274,7 @@ function renderViewSet(){
     : 'Tutto su una schermata. Più veloce quando si conosce il flusso.';
 }
 $('viewBtn').onclick=async function(){
-  renderViewSet(); await loadPin(); renderPinSet(); renderDevSet(); renderBarSet(); renderTagliSet(); renderSoglia(); $('viewSet').classList.remove('hide');
+  renderViewSet(); await loadPin(); renderPinSet(); renderDevSet(); renderBarSet(); renderTagliSet(); renderMoneteSet(); renderSoglia(); $('viewSet').classList.remove('hide');
 };
 $('vsClose').onclick=function(){ $('viewSet').classList.add('hide'); };
 $('viewSet').onclick=function(e){ if(e.target===$('viewSet')) $('viewSet').classList.add('hide'); };
@@ -3592,7 +3692,7 @@ var liveHist=null, liveDoc=null, liveDocId=null;
    l'indice dello storico e il check attualmente aperto.
    Prima il listener copriva l'intera collezione e a ogni avvio
    rileggeva tutti i documenti, con un costo che cresceva ogni giorno. */
-var liveTagli=null, liveBar=null;
+var liveTagli=null, liveBar=null, liveMonete=null;
 function startLive(){
   if(liveHist) return;
   liveBar = onSnapshot(doc(fbDb,'kv','barinuso'), function(d){
@@ -3600,6 +3700,9 @@ function startLive(){
   }, function(){});
   liveTagli = onSnapshot(doc(fbDb,'kv','tagli'), function(d){
     if(d.exists()){ var tg=leggiTagli(d.data().v); if(tg) applicaTagli(tg); }
+  }, function(){});
+  liveMonete = onSnapshot(doc(fbDb,'kv','monete'), function(d){
+    if(d.exists()){ var eu=leggiMonete(d.data().v); if(eu!==null) applicaMonete(eu); }
   }, function(){});
   liveHist = onSnapshot(doc(fbDb,'kv','hist'), {includeMetadataChanges:true}, function(d){
     if(d.exists()){
@@ -3632,6 +3735,7 @@ function stopLive(){
   if(liveHist){ liveHist(); liveHist=null; }
   if(liveTagli){ liveTagli(); liveTagli=null; }
   if(liveBar){ liveBar(); liveBar=null; }
+  if(liveMonete){ liveMonete(); liveMonete=null; }
   if(liveDoc){ liveDoc(); liveDoc=null; }
   liveDocId=null;
 }
@@ -3943,7 +4047,7 @@ async function readRif(kind,c,d){
   return g;
 }
 async function showApr(c,d,kind){
-  aprCassa=c; aprDay=d; aprKind=kind; aprQty={}; aprStep=1; aprRef=null;
+  aprCassa=c; aprDay=d; aprKind=kind; aprQty={}; aprMonErr={}; aprStep=1; aprRef=null;
   aprPrimo=null; aprPrimoKey='primo:'+c+':'+d+':'+kind;
   try{ aprPrimo=JSON.parse(await store.get(aprPrimoKey)); }catch(e){}
   var rf=await readRif(kind,c,d);
@@ -3956,6 +4060,7 @@ async function showApr(c,d,kind){
   $('aprHint').textContent='Conta tutto il contante che c\'è ora nel cassetto, taglio per taglio. '+
     (kind==='pomeriggio' ? 'Il confronto con la chiusura del pranzo lo fa l\'app dopo.'
                          : 'Il confronto con ieri sera lo fa l\'app dopo.');
+  if(inEuro) $('aprHint').textContent+=' Per le monete scrivi gli euro letti dal contamonete.';
   $('aprNota').value=''; $('aprErr').textContent='';
   buildAprGrid(); renderApr();
   $('avvPranzo').classList.add('hide');      /* il conteggio bloccante ha la precedenza */
@@ -3970,11 +4075,19 @@ async function showApr(c,d,kind){
 function buildAprGrid(){
   var g=$('aprGrid'); g.innerHTML='';
   function group(vals,cls,label){
-    vals=vals.filter(function(v){ return attivo(v) || aprQty[v]>0; });
+    vals=vals.filter(function(v){ return attivo(v) || aprQty[v]>0 || aprMonErr[v]!==undefined; });
     if(!vals.length) return;
     var l=document.createElement('div'); l.className='glab'; l.textContent=label; g.appendChild(l);
-    var grid=document.createElement('div'); grid.className='dgrid';
+    var euro = inEuro && cls==='coin';
+    if(euro) l.textContent=label+' — scrivi gli euro';
+    var grid=document.createElement('div'); grid.className='dgrid'+(euro?' euro':'');
     vals.forEach(function(v){
+      if(euro){
+        grid.appendChild(cellaEuro(v,{err:aprMonErr, pezzi:function(){ return aprQty[v]||0; },
+          metti:function(n){ aprQty[v]=n; },
+          cambiato:function(){ $('aprTot').textContent=eur(sumQty(aprQty)); renderApr(); }}));
+        return;
+      }
       var cell=document.createElement('div'); cell.className='dcell '+cls;
       var tag=document.createElement('span'); tag.className='dtag'; tag.textContent=dLab(v);
       var ctrl=document.createElement('div'); ctrl.className='dctrl';
@@ -3988,15 +4101,17 @@ function buildAprGrid(){
       pl.setAttribute('aria-label','Aggiungi un pezzo da '+dLab(v));
       var sub=document.createElement('span'); sub.className='dsub';
       if(aprQty[v]>0){ sub.textContent=eur(aprQty[v]*v); sub.className='dsub has'; }
+      if(aprMonErr[v]!==undefined){ sub.className='dsub err'; sub.textContent='Avevi scritto '+aprMonErr[v]+' €: ricontrolla'; }
       function upd(){
         var q=Math.max(0,parseInt(inp.value,10)||0);
         aprQty[v]=q; sub.textContent=q?eur(q*v):''; sub.className='dsub'+(q?' has':'');
         cell.classList.toggle('on',q>0);
+        if(aprMonErr[v]!==undefined){ sub.className='dsub err'; sub.textContent='Avevi scritto '+aprMonErr[v]+' €: ricontrolla'; }
         $('aprTot').textContent=eur(sumQty(aprQty)); renderApr();
       }
-      mi.onclick=function(){ inp.value=Math.max(0,(parseInt(inp.value,10)||0)-1)||''; upd(); };
-      pl.onclick=function(){ inp.value=(parseInt(inp.value,10)||0)+1; upd(); };
-      inp.oninput=upd;
+      mi.onclick=function(){ delete aprMonErr[v]; inp.value=Math.max(0,(parseInt(inp.value,10)||0)-1)||''; upd(); };
+      pl.onclick=function(){ delete aprMonErr[v]; inp.value=(parseInt(inp.value,10)||0)+1; upd(); };
+      inp.oninput=function(){ delete aprMonErr[v]; upd(); };
       ctrl.appendChild(mi); ctrl.appendChild(inp); ctrl.appendChild(pl);
       cell.appendChild(tag); cell.appendChild(ctrl); cell.appendChild(sub);
       grid.appendChild(cell);
@@ -4063,7 +4178,7 @@ function renderApr(){
   var tot=sumQty(aprQty);
   if(s1){
     $('aprNext').textContent='Verifica ›';
-    $('aprNext').disabled = tot<=0;
+    $('aprNext').disabled = tot<=0 || haErr(aprMonErr);
     return;
   }
   var r=aprCompute(), h='';
@@ -4100,7 +4215,7 @@ function renderApr(){
 $('aprNota').oninput=function(){ if(aprStep===2) renderApr(); };
 $('aprBack').onclick=function(){ aprStep=1; $('aprErr').textContent=''; renderApr(); };
 $('aprNext').onclick=async function(){
-  if(aprStep===1){ if(sumQty(aprQty)<=0) return;
+  if(aprStep===1){ if(sumQty(aprQty)<=0 || haErr(aprMonErr)) return;
     var rr=await withTimeout(readRif(aprKind,aprCassa,aprDay),4000,null);
     if(rr && rr.ok){ aprRefErr=false; aprRef=rr.v; }
     if(!aprCassa) return;
@@ -4291,7 +4406,7 @@ function renderTagliSet(){
 function applicaTagli(nuovi){
   if(JSON.stringify(nuovi.slice().sort())===JSON.stringify(spenti.slice().sort())) return;
   var toccato = !locked && (contaSnap()!==formSnap || $('fCorr').value!=='' || $('fPos').value!=='' ||
-                $('fAltri').value!=='' || $('fSat').value!=='' || uscite.length>0 || $('fNota').value!=='');
+                $('fAltri').value!=='' || $('fSat').value!=='' || uscite.length>0 || $('fNota').value!=='' || haErr(monErr));
   spenti=nuovi.slice();
   drafts={};
   if(!$('viewSet').classList.contains('hide')) renderTagliSet();
@@ -4299,6 +4414,32 @@ function applicaTagli(nuovi){
   if(locked || toccato){ buildGrid(); recalc(); }
   else { curKey=null; load(); }
 }
+
+/* ===================== monete: a pezzi o in euro ===================== */
+function renderMoneteSet(){
+  $('vsMonete').classList.toggle('hide',isStaff);   /* solo il titolare */
+  Array.prototype.forEach.call(document.querySelectorAll('#vsMoneteSeg button'),function(b){
+    var on=(b.dataset.v==='euro')===inEuro;
+    b.classList.toggle('on',on); b.setAttribute('aria-pressed',on?'true':'false');
+  });
+}
+/* ridisegna solo le griglie: quantità e campi già scritti restano dove sono */
+function applicaMonete(on){
+  if(on===inEuro) return;
+  inEuro=on;
+  if(!$('viewSet').classList.contains('hide')) renderMoneteSet();
+  if(!$('apr').classList.contains('hide')){ buildAprGrid(); renderApr(); }
+  buildGrid(); recalc();
+}
+Array.prototype.forEach.call(document.querySelectorAll('#vsMoneteSeg button'),function(b){
+  b.onclick=async function(){
+    var on=b.dataset.v==='euro';
+    if(isStaff || on===inEuro) return;
+    if(!(await requirePin('Monete','Serve il PIN del titolare'))) return;
+    applicaMonete(on);
+    await withTimeout(store.set('monete',JSON.stringify({euro:on})),4000,true);
+  };
+});
 
 /* ===================== mance POS =====================
    Un documento per ogni mancia: due dispositivi che registrano insieme
@@ -5070,6 +5211,7 @@ onAuthStateChanged(fbAuth, async function(user){
   date=servizioDate(); passatoFino=0;
   var s=await store.get('soglia'); if(s){ soglia=num(s); $('fSoglia').value=soglia; }
   var tg=leggiTagli(await store.get('tagli')); if(tg) spenti=tg;
+  var eu=leggiMonete(await store.get('monete')); if(eu!==null) inEuro=eu;
   var bu=leggiBar(await store.get('barinuso')); if(bu!==null) barInUso=bu;
   var h=await store.get('hist'); if(h){ try{ hist=leggiHist(h); }catch(e){} }
   await loadPersone();
