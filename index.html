@@ -886,7 +886,7 @@ body.aprlock{overflow:hidden;}
         <span class="v" id="manVal">€ 0,00</span>
       </div>
       <div class="fld hide" id="satFld">
-        <div class="lb"><label>Satispay <small id="satHint">i pagamenti Satispay del giorno</small></label><button type="button" class="amano hide" id="satAMano">Scrivi a mano</button></div>
+        <div class="lb"><label>Satispay <small id="satHint">i pagamenti Satispay del giorno</small></label><button type="button" class="amano hide" id="satAMano">Scrivi a mano (PIN)</button></div>
         <button type="button" id="satBtn" class="hide">Leggi da Satispay</button>
         <span class="cur" id="satCur">€</span><input type="number" id="fSat" step="0.01" inputmode="decimal" placeholder="0,00">
       </div>
@@ -1036,7 +1036,7 @@ body.aprlock{overflow:hidden;}
 </div>
 
 <div class="foot">
-  <div id="appVer" style="font-weight:800">Quadra — versione v1.1</div>
+  <div id="appVer" style="font-weight:800">Quadra — versione v1.2</div>
 </div>
 </div>
 
@@ -1520,16 +1520,16 @@ async function scriviAMano(campo){
 $('corrAMano').onclick=function(){ scriviAMano('fCorr'); };
 $('posAMano').onclick=function(){ scriviAMano('fPos'); };
 function renderLeggi(){
-  var si=aRichiesta() && !locked && isFull();
+  var si=aRichiesta() && !locked && isFull() && recente(date);
   var qui=!!inLettura && inLettura===curKey;
-  renderCampo('fCorr','corrCur','leggiBtn','corrAMano',aRichiesta(),qui,!!inLettura,'Passepartout');
+  renderCampo('fCorr','corrCur','leggiBtn','corrAMano',aRichiesta() && recente(date),qui,!!inLettura,'Passepartout');
   $('leggiRiga').classList.toggle('hide',!si);
   if(!si) return;
   var t=esitoDi[curKey]||'';
   $('leggiMsg').textContent=t; $('leggiMsg').classList.toggle('hide',!t || qui);
 }
 function leggiAdesso(){
-  if(!aRichiesta() || locked || !isFull() || inLettura || caricando) return;
+  if(!aRichiesta() || !recente(date) || locked || !isFull() || inLettura || caricando) return;
   inLettura=curKey; delete esitoDi[curKey];
   clearTimeout(lettT);
   lettT=setTimeout(function(){
@@ -1567,17 +1567,17 @@ var sumInCorso=null, sumEsito={}, sumLetto={};
 function conSumup(){ return !!(window.quadraHost && window.quadraHost.sumup); }
 function renderSumup(){
   var qui=!!sumInCorso && sumInCorso===curKey;
-  renderCampo('fPos','posCur','sumupBtn','posAMano',conSumup(),qui,!!sumInCorso,'SumUp');
-  $('sumupRiga').classList.toggle('hide', !(conSumup() && isFull() && !locked));
+  renderCampo('fPos','posCur','sumupBtn','posAMano',conSumup() && recente(date),qui,!!sumInCorso,'SumUp');
+  $('sumupRiga').classList.toggle('hide', !(conSumup() && isFull() && !locked && recente(date)));
   var t=sumEsito[curKey]||'';
   $('sumupMsg').textContent=t; $('sumupMsg').classList.toggle('hide',!t || qui);
   var l=sumLetto[curKey];
   $('posHint').textContent = (l && l.v===$('fPos').value)
     ? 'letto da SumUp alle '+l.ora+' · '+l.n+(l.n===1?' pagamento':' pagamenti')
-    : (conSumup() && !locked ? 'i pagamenti con carta del giorno' : 'dal terminale POS, sezione vendite');
+    : (conSumup() && !locked && recente(date) ? 'i pagamenti con carta del giorno' : 'dal terminale POS, sezione vendite');
 }
 async function leggiSumup(){
-  if(!conSumup() || locked || !isFull() || sumInCorso || caricando) return;
+  if(!conSumup() || !recente(date) || locked || !isFull() || sumInCorso || caricando) return;
   var k=curKey, giorno=date, e;
   sumInCorso=k; delete sumEsito[k]; renderOra();
   var scade;
@@ -1606,13 +1606,16 @@ $('sumupBtn').onclick=leggiSumup;
 
 /* ============ Satispay ============
    La chiave non sta qui: la tiene la funzione su Cloudflare, che sa solo leggere il totale di una serata.
-   Il numero letto si può sempre correggere a mano; si salvano quello letto e quello scritto. */
+   A mano scrive solo il titolare, col PIN; si salvano il numero letto e quello scritto. */
 var SATISPAY_URL='https://quadra-satispay.quadra-35137088.workers.dev';
-var satScrivi={}, satLetto={}, satEsito={}, satInCorso=null, satDopo={}, satControllato={};
+var satLetto={}, satEsito={}, satInCorso=null, satDopo={}, satControllato={};
 function satOra(t){ var d=new Date(t); return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
 /* 72 ore: la serata in corso e le due prima (la funzione su Cloudflare applica la stessa regola) */
 function satGiorni(){ var g=servizioDate(); return [g,shift(g,-1),shift(g,-2)]; }
 function satLeggibile(d){ return !!SATISPAY_URL && satGiorni().indexOf(d)>=0; }
+/* anche Passepartout e SumUp: col tasto si leggono la giornata in corso e le due precedenti */
+function recente(d){ return satGiorni().indexOf(d)>=0; }
+function fuoriLettura(){ return date>servizioDate() ? 'La giornata non è ancora iniziata.' : 'Giornata vecchia: non si legge col tasto. A mano serve il PIN del titolare.'; }
 function satDati(){
   var salvati=savedDoc && savedDoc.satispay;
   return locked ? (salvati||null) : (satLetto[curKey] || salvati || null);
@@ -1627,7 +1630,7 @@ async function chiediSatispay(giorno){
     if(!r.ok) return {motivo:(j&&j.motivo)||'Lettura da Satispay non riuscita'};
     if(!j || j.giorno!==giorno || typeof j.totale!=='number') return {motivo:'Risposta di Satispay non riconosciuta'};
     return j;
-  }catch(e){ return {motivo:'Satispay non risponde: scrivi a mano'}; }
+  }catch(e){ return {motivo:'Satispay non risponde'}; }
   finally{ clearTimeout(scade); }
 }
 function satRecord(j){
@@ -1640,10 +1643,12 @@ function renderSat(){
   var puo=full && !locked && satLeggibile(date);
   var qui=satInCorso===curKey;
   var b=$('satBtn');
-  /* finché è vuoto, al posto della cifra c'è il tasto; a mano si scrive sempre, senza PIN */
-  var soloTasto=puo && $('fSat').value==='' && !satScrivi[curKey] && !satEsito[curKey];
+  /* come corrispettivi e POS: finché è vuoto c'è il tasto; a mano solo col PIN */
+  var libero=!locked && !!aMano[curKey+'|fSat'];
+  var soloTasto=puo && $('fSat').value==='' && !libero;
   $('fSat').classList.toggle('hide',soloTasto); $('satCur').classList.toggle('hide',soloTasto);
-  $('satAMano').classList.toggle('hide',!soloTasto);
+  $('fSat').readOnly=!libero;
+  $('satAMano').classList.toggle('hide',locked || libero);
   b.classList.toggle('hide',!puo);
   b.classList.toggle('piccolo',$('fSat').value!=='');
   b.disabled=!!satInCorso;
@@ -1697,9 +1702,7 @@ async function leggiSatispay(){
   recalc();
 }
 $('satBtn').onclick=leggiSatispay;
-$('satAMano').onclick=function(){ if(locked || caricando) return; satScrivi[curKey]=true; renderOra(); $('fSat').focus(); };
-/* mentre si cancella e riscrive, il campo non deve sparire */
-$('fSat').addEventListener('input',function(){ satScrivi[curKey]=true; });
+$('satAMano').onclick=function(){ scriviAMano('fSat'); };
 /* prima di salvare la sera si rilegge: un pagamento arrivato dopo non deve perdersi */
 async function satRiletturaSera(){
   if(turno!=='sera' || !isFull() || locked || !satLeggibile(date)) return true;
@@ -1712,7 +1715,11 @@ async function satRiletturaSera(){
   var prima=satDati(), scritto=$('fSat').value;
   var cambiato=prima ? Math.abs(j.totale-prima.letto)>0.005 : (scritto==='' || Math.abs(num(scritto)-j.totale)>0.005);
   satLetto[k]=satRecord(j); delete satEsito[k];
-  if(cambiato){
+  var daLettura=scritto==='' || (prima && Math.abs(num(scritto)-prima.letto)<0.005);
+  if(cambiato && daLettura){
+    $('fSat').value=j.totale.toFixed(2);
+    if(prima) satEsito[k]='Satispay aggiornato: da '+eur(prima.letto)+' a '+eur(j.totale)+'.';
+  } else if(cambiato){
     var si=await satChiedi('Satispay adesso segna '+eur(j.totale)+
       (prima?' (prima '+eur(prima.letto)+')':'')+'. Qui c\'è '+(scritto===''?'niente':eur(num(scritto)))+'.',
       'Usa '+eur(j.totale),'Tieni il mio');
@@ -1831,7 +1838,7 @@ function oraStato(){
     var sera=(turno==='sera');
     /* i pagamenti dopo mezzanotte appartengono alla serata appena finita */
     var notte = sera ? ' Conta anche quelli dopo mezzanotte.' : ' Togli quelli di stanotte dopo mezzanotte.';
-    if($('fCorr').value==='' && aRichiesta()){
+    if($('fCorr').value==='' && aRichiesta() && recente(date)){
       if(inLettura===curKey) return {t:'Sto leggendo da Passepartout…', s:'Pochi secondi.'};
       return {t:'Leggi i corrispettivi', va:'leggi', c: esitoDi[curKey]?'warn':undefined,
               s: esitoDi[curKey] || 'Apri la Chiusura giornaliera su Passepartout, poi premi qui.'};
@@ -1841,19 +1848,19 @@ function oraStato(){
               s: letturaNota || 'Su Passepartout: il totale lo scrive Quadra. Se non compare, chiama il titolare.'};
     if($('fCorr').value==='')
       return {t:'Mancano i corrispettivi', va:'corr',
-              s:'Si leggono col tasto da Quadra sul PC. A mano serve il PIN del titolare.'};
+              s: aRichiesta() ? fuoriLettura() : 'Si leggono col tasto da Quadra sul PC. A mano serve il PIN del titolare.'};
     if($('fPos').value===''){
-      if(!conSumup()) return {t:'Manca il totale POS', va:'pos',
-              s:'Si legge col tasto da Quadra sul PC. A mano serve il PIN del titolare.'+notte};
+      if(!conSumup() || !recente(date)) return {t:'Manca il totale POS', va:'pos',
+              s: conSumup() ? fuoriLettura() : 'Si legge col tasto da Quadra sul PC. A mano serve il PIN del titolare.'+notte};
       if(sumInCorso===curKey) return {t:'Sto leggendo da SumUp…', s:'Pochi secondi.'};
       return {t:'Leggi il POS', va:'sumup', c: sumEsito[curKey]?'warn':undefined,
               s: sumEsito[curKey] || 'Premi qui: legge il totale da SumUp.'};
     }
     if($('fSat').value===''){
       if(satInCorso===curKey) return {t:'Sto leggendo da Satispay…', s:'Pochi secondi.'};
-      if(satLeggibile(date) && !satEsito[curKey]) return {t:'Leggi Satispay', va:'sat', s:'Premi qui: legge il totale da Satispay.'};
-      return {t:'Scrivi Satispay', va:'satm', c: satEsito[curKey]?'warn':undefined,
-              s:(satEsito[curKey]?satEsito[curKey]+' ':'Apri l\'app Satispay. ')+'Niente? Scrivi 0.'+notte};
+      if(satLeggibile(date)) return {t:'Leggi Satispay', va:'sat', c: satEsito[curKey]?'warn':undefined,
+              s: satEsito[curKey] ? satEsito[curKey]+' Riprova, o chiama il titolare.' : 'Premi qui: legge il totale da Satispay.'};
+      return {t:'Manca Satispay', va:'satm', s: fuoriLettura()};
     }
     if($('fAltri').value==='')
       return {t:'Scrivi buoni pasto e bonifici', va:'altri', s:'Niente? Scrivi 0.'};
@@ -1861,7 +1868,7 @@ function oraStato(){
     var preleva = sera ? r2((chiusura.takeTot||0)+((barCheck&&chiusuraB)?(chiusuraB.takeTot||0):0)) : 0;
     var poi = preleva>0 ? ' Da prelevare: '+eur(preleva) : '';
     if(c && c.corrDiverso)
-      return {t:'Corrispettivi diversi da Passepartout', va:aRichiesta()?'leggi':'corr', c:'warn',
+      return {t:'Corrispettivi diversi da Passepartout', va:aRichiesta() && recente(date)?'leggi':'corr', c:'warn',
               s:'Passepartout segna '+eur(c.p.totale)+', qui c\'è '+eur(calc.corr)+'.'};
     /* soldi mancanti: l'avviso resta fino al salvataggio, anche sotto soglia e a nota scritta */
     if(calc.diff<=-(tol-0.005)){
