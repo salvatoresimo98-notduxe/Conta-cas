@@ -674,6 +674,11 @@ body.dbaperta{overflow:hidden;}
         </div>
         <div class="vsd">In euro: nelle caselle delle monete si scrive l'importo letto sul contamonete e Quadra calcola i pezzi. Le banconote restano a pezzi. Vale su tutti i dispositivi.</div>
       </div>
+      <div id="vsChiuso">
+        <div class="vsl" style="margin-top:18px">Giorno di chiusura</div>
+        <div class="pinbtns"><button id="chiusoBtn"></button></div>
+        <div class="vsd" id="chiusoMsg"></div>
+      </div>
       <div id="vsDati">
         <div class="vsl" style="margin-top:18px">Dati salvati</div>
         <div class="pinbtns"><button id="wipe" style="color:#a3262a">Cancella tutti i dati</button></div>
@@ -814,6 +819,7 @@ body.dbaperta{overflow:hidden;}
     </div>
     <div class="gfoot">
       <button class="gnav lnk" id="aprPin">Sblocca con PIN</button>
+      <button class="gnav lnk" id="aprChiuso">Oggi siamo chiusi</button>
       <button class="gnav hide" id="aprBack">‹ Ricontare</button>
       <button class="gnav p" id="aprNext">Verifica ›</button>
     </div>
@@ -1124,7 +1130,7 @@ body.dbaperta{overflow:hidden;}
 </div>
 
 <div class="foot">
-  <div id="appVer" style="font-weight:800">Quadra — versione v1.5</div>
+  <div id="appVer" style="font-weight:800">Quadra — versione v1.6</div>
 </div>
 </div>
 
@@ -1992,6 +1998,8 @@ function hintCorr(){
 var oraVai=null;
 function oraStato(){
   if(calc.contatoP===undefined) return null;
+  if(!locked && chiuso(date))
+    return {t:'Giorno di chiusura: non devi fare niente', c:'ok', s:'Il fondo resta quello dell\'ultima chiusura. Per riaprire: ⚙.'};
   var full=isFull();
   if(locked){
     if(!isStaff && cassa==='bar' && barInUso && !isDone('principale',turno))
@@ -2196,8 +2204,9 @@ function recalc(){
   var presto = !locked && pranzoPresto();
   $('save').dataset.presto = presto?'1':'';
   var moneteKo = haErr(monErr);
-  if(!locked) $('save').textContent = presto?'Si salva dalle 17:30':(moneteKo?'Ricontrolla le monete':'Salva check');
-  $('save').disabled = locked || presto || !ready || moneteKo || (needNote && !$('fNota').value.trim());
+  var ferie = chiuso(date);
+  if(!locked) $('save').textContent = ferie?'Giorno di chiusura':presto?'Si salva dalle 17:30':(moneteKo?'Ricontrolla le monete':'Salva check');
+  $('save').disabled = locked || ferie || presto || !ready || moneteKo || (needNote && !$('fNota').value.trim());
 
   calc={contatoP:contatoP,contatoB:contatoB,contato:contatoTot,
         fondoP:fondoP,fondoB:fondoB,corr:corr,pos:pos,altri:altri,mance:manceEff,
@@ -3274,7 +3283,7 @@ function renderViewSet(){
     : 'Tutto su una schermata. Più veloce quando si conosce il flusso.';
 }
 $('viewBtn').onclick=async function(){
-  renderViewSet(); await loadPin(); renderPinSet(); renderDevSet(); renderBarSet(); renderTagliSet(); renderMoneteSet(); renderSoglia(); $('viewSet').classList.remove('hide');
+  renderViewSet(); await loadPin(); renderPinSet(); renderDevSet(); renderBarSet(); renderTagliSet(); renderMoneteSet(); renderChiusoSet(); renderSoglia(); $('viewSet').classList.remove('hide');
 };
 $('vsClose').onclick=function(){ $('viewSet').classList.add('hide'); };
 $('viewSet').onclick=function(e){ if(e.target===$('viewSet')) $('viewSet').classList.add('hide'); };
@@ -3692,7 +3701,7 @@ var liveHist=null, liveDoc=null, liveDocId=null;
    l'indice dello storico e il check attualmente aperto.
    Prima il listener copriva l'intera collezione e a ogni avvio
    rileggeva tutti i documenti, con un costo che cresceva ogni giorno. */
-var liveTagli=null, liveBar=null, liveMonete=null;
+var liveTagli=null, liveBar=null, liveMonete=null, liveChiusi=null;
 function startLive(){
   if(liveHist) return;
   liveBar = onSnapshot(doc(fbDb,'kv','barinuso'), function(d){
@@ -3703,6 +3712,9 @@ function startLive(){
   }, function(){});
   liveMonete = onSnapshot(doc(fbDb,'kv','monete'), function(d){
     if(d.exists()){ var eu=leggiMonete(d.data().v); if(eu!==null) applicaMonete(eu); }
+  }, function(){});
+  liveChiusi = onSnapshot(doc(fbDb,'kv','chiusi'), function(d){
+    if(d.exists()){ var l=leggiChiusi(d.data().v); if(l) applicaChiusi(l); }
   }, function(){});
   liveHist = onSnapshot(doc(fbDb,'kv','hist'), {includeMetadataChanges:true}, function(d){
     if(d.exists()){
@@ -3736,6 +3748,7 @@ function stopLive(){
   if(liveTagli){ liveTagli(); liveTagli=null; }
   if(liveBar){ liveBar(); liveBar=null; }
   if(liveMonete){ liveMonete(); liveMonete=null; }
+  if(liveChiusi){ liveChiusi(); liveChiusi=null; }
   if(liveDoc){ liveDoc(); liveDoc=null; }
   liveDocId=null;
 }
@@ -3907,6 +3920,8 @@ function minutiDi(ts){ return roma(ts).min; }
 /* dice quale conteggio manca adesso per questa cassa, oppure null */
 async function aprDue(c,d,mins){
   if(mins<APERTURA_MIN) return null;
+  await rileggiChiusi();
+  if(chiuso(d)) return null;
   if(mins<POMERIGGIO_MIN){
     if(aprInHist(c,d,'apertura')) return null;
     return (await aprDoc(c,d,'apertura')) ? null : 'apertura';
@@ -3941,6 +3956,8 @@ async function checkPranzo(){
   }
   avvInCorso=true;
   try{
+    await rileggiChiusi();
+    if(chiuso(d)){ box.classList.add('hide'); return; }
     var visto=false; try{ visto=localStorage.getItem('quadra:avvisoPranzo')===d+c; }catch(e){}
     if(visto || aprInHist(c,d,'sera') || await pranzoFatto(c,d) || await aprDoc(c,d,'sera')){ box.classList.add('hide'); return; }
     if(!$('apr').classList.contains('hide')) return;
@@ -3980,6 +3997,7 @@ function hideApr(){
 /* sul dispositivo del titolare: dice quali conteggi non risultano, oggi e ieri */
 function mancanti(d,mins){
   var out=[];
+  if(chiuso(d)) return out;
   ['principale','bar'].forEach(function(c){
     if(c==='bar' && !barInUso) return;
     if(mins>=APERTURA_MIN+30 && !aprInHist(c,d,'apertura')) out.push('10:30 '+CASSE[c].nome.toLowerCase());
@@ -4012,7 +4030,7 @@ async function checkApertura(){
   var d=today();
   var shown=!$('apr').classList.contains('hide') && aprCassa===c && aprDay===d;
   if(shown){
-    if(aprInHist(c,d,aprKind) || (aprKind==='pomeriggio' && aprInHist(c,d,'sera'))){ hideApr(); return; }
+    if(chiuso(d) || aprInHist(c,d,aprKind) || (aprKind==='pomeriggio' && aprInHist(c,d,'sera'))){ hideApr(); return; }
     if(aprKind==='pomeriggio' || mins<POMERIGGIO_MIN) return;   /* già mostrato */
   }
   aprChecking=true;
@@ -4062,6 +4080,7 @@ async function showApr(c,d,kind){
                          : 'Il confronto con ieri sera lo fa l\'app dopo.');
   if(inEuro) $('aprHint').textContent+=' Per le monete scrivi gli euro letti dal contamonete.';
   $('aprNota').value=''; $('aprErr').textContent='';
+  $('aprChiuso').classList.toggle('hide',kind!=='apertura');
   buildAprGrid(); renderApr();
   $('avvPranzo').classList.add('hide');      /* il conteggio bloccante ha la precedenza */
   $('apr').classList.remove('hide');
@@ -4440,6 +4459,62 @@ Array.prototype.forEach.call(document.querySelectorAll('#vsMoneteSeg button'),fu
     await withTimeout(store.set('monete',JSON.stringify({euro:on})),4000,true);
   };
 });
+
+/* ===================== giorni di chiusura =====================
+   In un giorno segnato come chiuso non si chiede niente e non si scrive
+   niente in cassa: il fondo resta quello dell'ultima chiusura serale.    */
+var chiusi=[];                                   /* date AAAA-MM-GG */
+function leggiChiusi(raw){
+  if(!raw) return null;
+  try{ var o=JSON.parse(raw); if(o && Array.isArray(o.g)) return o.g; }catch(e){}
+  return null;
+}
+function chiuso(d){ return chiusi.indexOf(d)>=0; }
+async function rileggiChiusi(){ var l=leggiChiusi(await store.get('chiusi')); if(l) chiusi=l; }
+/* restituisce il messaggio d'errore, oppure '' se è andata */
+async function segnaChiuso(d,si){
+  var r=await readDocSafe('chiusi',2,400);
+  if(!r.ok) return 'Non riesco a collegarmi: riprova.';
+  var l=(leggiChiusi(r.v)||[]).filter(function(x){ return x!==d; });
+  if(si){
+    var cc=['principale','bar'], tt=['pranzo','sera'];
+    for(var i=0;i<cc.length;i++) for(var j=0;j<tt.length;j++)
+      if(await aprDoc(cc[i],d,tt[j])) return 'In questa giornata c\'è già una chiusura salvata.';
+    l.push(d); l.sort(); l=l.slice(-400);
+  }
+  var okW=await withTimeout(store.set('chiusi',JSON.stringify({g:l})),4000,true);
+  if(okW===false) return 'Salvataggio non riuscito. Riprova.';
+  applicaChiusi(l);
+  return '';
+}
+function applicaChiusi(l){
+  if(JSON.stringify(l)===JSON.stringify(chiusi)) return;
+  chiusi=l;
+  if(!$('viewSet').classList.contains('hide')) renderChiusoSet();
+  recalc(); renderManca(); checkApertura(); checkPranzo();
+}
+function renderChiusoSet(){
+  $('vsChiuso').classList.toggle('hide',isStaff);   /* solo il titolare */
+  $('chiusoBtn').textContent = chiuso(date) ? 'Riapri '+fmtD(date) : 'Segna '+fmtD(date)+' come chiuso';
+  $('chiusoMsg').textContent = 'Nessun conteggio e nessun avviso in quel giorno: il fondo resta quello dell\'ultima chiusura. Per un altro giorno, sceglilo in alto e poi torna qui.';
+}
+$('chiusoBtn').onclick=async function(){
+  if(isStaff) return;
+  var d=date, si=!chiuso(d);
+  if(!(await requirePin('Giorno di chiusura','Serve il PIN del titolare'))) return;
+  var err=await segnaChiuso(d,si);
+  if(err) $('chiusoMsg').textContent=err; else renderChiusoSet();
+};
+$('aprChiuso').onclick=async function(){
+  if(aprSaving || !aprCassa) return;
+  var d=aprDay;
+  await loadPin();
+  if(pinErr){ $('aprErr').textContent=PIN_KO; return; }
+  if(!pinData){ $('aprErr').textContent='Il PIN del titolare non è impostato.'; return; }
+  if(!(await requirePin('Giorno di chiusura','Inserisci il PIN del titolare'))) return;
+  $('aprErr').textContent='Salvataggio…';
+  $('aprErr').textContent=await segnaChiuso(d,true);
+};
 
 /* ===================== mance POS =====================
    Un documento per ogni mancia: due dispositivi che registrano insieme
@@ -5212,6 +5287,7 @@ onAuthStateChanged(fbAuth, async function(user){
   var s=await store.get('soglia'); if(s){ soglia=num(s); $('fSoglia').value=soglia; }
   var tg=leggiTagli(await store.get('tagli')); if(tg) spenti=tg;
   var eu=leggiMonete(await store.get('monete')); if(eu!==null) inEuro=eu;
+  await rileggiChiusi();
   var bu=leggiBar(await store.get('barinuso')); if(bu!==null) barInUso=bu;
   var h=await store.get('hist'); if(h){ try{ hist=leggiHist(h); }catch(e){} }
   await loadPersone();
