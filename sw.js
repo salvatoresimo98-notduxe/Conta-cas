@@ -1,7 +1,7 @@
 /* Quadra — service worker
    IMPORTANTE: incrementa VERSION a ogni modifica dell'app,
    altrimenti il tablet continuerà a mostrare la versione vecchia. */
-const VERSION = 'v1.6';
+const VERSION = 'v2.1';
 const CACHE = 'conta-cassa-' + VERSION;
 
 const ASSETS = [
@@ -37,6 +37,25 @@ self.addEventListener('activate', event => {
 /* Messaggio dalla pagina: applica subito l'aggiornamento */
 self.addEventListener('message', event => {
   if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+});
+
+/* Notifiche delle chiusure: le spedisce il worker, qui si mostrano */
+self.addEventListener('push', event => {
+  let d = {};
+  try { d = event.data.json(); } catch (e) {}
+  event.waitUntil(self.registration.showNotification(d.titolo || 'Quadra', {
+    body: d.testo || 'Nuovo avviso', icon: 'icon-192.png', badge: 'icon-192.png'
+  }));
+});
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const casa = self.registration.scope;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(lista => {
+      const aperta = lista.find(c => c.url.startsWith(casa));
+      return aperta ? aperta.focus() : self.clients.openWindow(casa);
+    })
+  );
 });
 
 /* Strategia: network-first con fallback su cache.

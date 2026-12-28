@@ -183,6 +183,18 @@ textarea:focus{border-color:var(--ink);}
 .updbar button{border:none;background:#fff;color:var(--ink);font-size:.82rem;font-weight:800;padding:9px 16px;border-radius:8px;}
 
 .locked input,.locked textarea,.locked .dstep,.locked .add,.locked .x{pointer-events:none;opacity:.7;}
+/* telefono del titolare: si guarda soltanto */
+body.consulta #save,body.consulta #unlock,body.consulta .amano,
+body.consulta #vsTagli,body.consulta #vsSoglia,body.consulta #vsBar,body.consulta #vsMonete,body.consulta #vsChiuso,
+body.consulta #vsDati>:nth-child(-n+3){display:none !important;}
+body.consulta.nonfatto .cols .card:not(#cPromemoria),body.consulta.nonfatto #cNota,
+body.consulta.nonfatto #cActs,body.consulta.nonfatto #verd{display:none !important;}
+/* la prima pagina del telefono è l'archivio: niente conteggio né frecce dei giorni */
+body.casa .cols,body.casa #segT,body.casa .dnav,body.casa #manBtn,body.casa #lockB{display:none !important;}
+body.consulta #manBtn{display:none !important;}
+#backCasa{display:none;}
+body.consulta:not(.casa) #backCasa{display:inline-block;}
+body.consulta #backArc:not(.hide) + #backCasa{display:none;}
 
 /* ============ storico ============ */
 .histh{display:flex;align-items:center;gap:10px;margin:0 2px 8px;}
@@ -583,6 +595,16 @@ body.dbaperta{overflow:hidden;}
 .mmonth .mdays .mit .mw{flex:1;font-size:.72rem;color:var(--faint);}
 .mmonth .mdays .mit.void .mi{text-decoration:line-through;color:var(--faint);}
 .histh{flex-wrap:wrap;}
+body.casa .histh{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+body.casa .histh h2{grid-column:1/-1;}
+body.casa .histh .allb{margin:0;width:100%;}
+#ntf{display:none;margin:0 0 14px;padding:13px 15px;border:1px solid var(--rule);border-radius:14px;background:var(--card);}
+body.casa #ntf{display:block;}
+#ntfTxt{font-size:.8rem;color:var(--soft);margin:3px 0 0;line-height:1.4;}
+.ntfb{display:flex;gap:8px;flex-wrap:wrap;}
+.ntfb button{margin-top:10px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--rule);background:var(--card);font:inherit;font-weight:800;font-size:.85rem;color:var(--ink);}
+#ntfSi{border:2px solid var(--ink);flex:1;}
+body.capo #vsVista,body.capo #vsDev,body.capo #vsPin,body.capo #vsDati,body.capo #helpBtn,body.capo .conpin{display:none !important;}
 
 .hide{display:none !important;}
 </style>
@@ -613,12 +635,14 @@ body.dbaperta{overflow:hidden;}
       <button class="gclose" id="vsClose" aria-label="Chiudi">×</button>
     </div>
     <div class="gbody">
+      <div id="vsVista">
       <div class="vsl">Modalità</div>
       <div class="seg vsseg" id="vsMode">
         <button data-v="guided">Guidata</button>
         <button data-v="full">Completa</button>
       </div>
       <div class="vsd" id="vsDesc"></div>
+      </div>
       <div class="vsl" style="margin-top:16px">Dimensione</div>
       <div class="seg vsseg" id="vsSize">
         <button data-v="0">Normale</button>
@@ -920,6 +944,7 @@ body.dbaperta{overflow:hidden;}
 
 <div class="wrap">
 <button type="button" id="backArc" class="backarc hide">‹ Torna allo storico</button>
+<button type="button" id="backCasa" class="backarc">‹ Archivio</button>
 <div class="fondowarn hide" id="mancaWarn"></div>
 <div id="gnav" class="hide">
   <div class="gprog" id="gProg"></div>
@@ -1117,7 +1142,16 @@ body.dbaperta{overflow:hidden;}
 </div>
 
 <div class="hist">
-  <button type="button" id="dashBtn">Dashboard<small>incassi, ammanchi, file da scaricare · PIN</small></button>
+  <div id="ntf">
+    <strong>Notifiche delle chiusure</strong>
+    <div id="ntfTxt"></div>
+    <div class="ntfb">
+      <button type="button" id="ntfSi" class="hide">Attiva notifiche</button>
+      <button type="button" id="ntfProva" class="hide">Prova</button>
+      <button type="button" id="ntfNo" class="hide">Disattiva</button>
+    </div>
+  </div>
+  <button type="button" id="dashBtn">Dashboard<small>incassi, ammanchi, file da scaricare<span class="conpin"> · PIN</span></small></button>
   <div class="dbs" id="dashNota"></div>
   <div class="histh">
     <h2>Ultimi check</h2>
@@ -1130,7 +1164,7 @@ body.dbaperta{overflow:hidden;}
 </div>
 
 <div class="foot">
-  <div id="appVer" style="font-weight:800">Quadra — versione v1.6</div>
+  <div id="appVer" style="font-weight:800">Quadra — versione v2.1</div>
 </div>
 </div>
 
@@ -1177,7 +1211,7 @@ function adessoMs(){
   return Math.round(oraBase.srv+Math.max(performance.now()-oraBase.perf, Date.now()-oraBase.disp));
 }
 async function sincronizzaOra(){
-  if(oraInCorso || !fbAuth.currentUser || navigator.onLine===false) return;
+  if(oraInCorso || isCapo || !fbAuth.currentUser || navigator.onLine===false) return;
   oraInCorso=true;
   try{
     var r=doc(fbDb,'kv','orologio'), p0=performance.now(), d0=Date.now();
@@ -1261,6 +1295,9 @@ var mance=[], manceSaved=0, manceUnsub=null, manceWatchDate=null;
    non un permesso — i dati restano accessibili a entrambi gli account */
 var STAFF_UID='0vQZPEfqGEc342fij5RTItuqlA52';
 var isStaff=false;
+/* il capo guarda soltanto: il database gli nega ogni scrittura, qui non si prova nemmeno */
+var CAPO_UID='xnHUkmtcdoYsm6dz69UCMrjo9QI2';
+var isCapo=false;
 var integ={ principale:{src:'riserva',qty:{}}, bar:{src:'altra',qty:{}} };
 var calc={}, chiusura={keep:{},take:{},keepTot:0,takeTot:0,inRange:true};
 
@@ -1275,11 +1312,13 @@ var store={
     catch(e){ return null; }
   },
   set:async function(k,v){
+    if(isCapo) return false;
     try{ await setDoc(doc(fbDb,'kv',docId(k)),
           {v:v, ts:adessoMs(), by:(fbAuth.currentUser?fbAuth.currentUser.email:'')}); return true; }
     catch(e){ return false; }
   },
   del:async function(k){
+    if(isCapo) return;
     try{ await deleteDoc(doc(fbDb,'kv',docId(k))); }catch(e){}
   }
 };
@@ -1936,7 +1975,7 @@ function satAvviso(){
   el.textContent=giorni.length ? 'Satispay: la serata del '+giorni[0].slice(8)+'/'+giorni[0].slice(5,7)+' è cambiata dopo la chiusura. Aprila per vedere.' : '';
   el.classList.toggle('hide',!giorni.length);
 }
-function satGiro(){ satGiorni().forEach(function(d){ satRicorda(d); satControllaDopo(d); }); }
+function satGiro(){ satGiorni().forEach(function(d){ satRicorda(d); if(!isCapo) satControllaDopo(d); }); }
 document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible' && booted) satGiro(); });
 
 /* ============ confronto con i numeri di Passepartout ============
@@ -1978,7 +2017,7 @@ function renderPsp(){
       [['Annulli',c.p.annulli],['Sconti e abbuoni',c.p.sconti]].forEach(function(x){
         if(typeof x[1]==='number') h+='<div class="row"><span class="k">'+x[0]+'</span><span class="v">'+eur(x[1])+'</span></div>';
       });
-    } else h+='<button type="button" id="pspPiu" style="margin-top:8px;background:none;border:0;padding:4px 0;font:inherit;font-size:.75rem;font-weight:700;color:var(--soft);text-decoration:underline;cursor:pointer">Annulli e sconti (PIN)</button>';
+    } else h+='<button type="button" id="pspPiu" style="margin-top:8px;background:none;border:0;padding:4px 0;font:inherit;font-size:.75rem;font-weight:700;color:var(--soft);text-decoration:underline;cursor:pointer">Annulli e sconti<span class="conpin"> (PIN)</span></button>';
   }
   $('pspTitle').textContent='Confronto con Passepartout'+(c.p.ora?' · letto alle '+c.p.ora:'');
   $('pspBody').innerHTML=h;
@@ -1998,6 +2037,21 @@ function hintCorr(){
 var oraVai=null;
 function oraStato(){
   if(calc.contatoP===undefined) return null;
+  if(consulta() && !consVede){
+    var oggi=servizioDate();
+    var fatto=function(t){ return hist.some(function(h){ return h.c==='principale' && h.d===oggi && h.t===t && !h.aperto; }); };
+    var piede='Tocca un check per aprirlo.';
+    if(fatto('sera')) return {t:'Oggi: giornata chiusa ✓', c:'ok', s:piede};
+    if(fatto('pranzo')) return {t:'Oggi: pranzo salvato ✓, sera da chiudere', c:'ok', s:piede};
+    if(chiuso(oggi)) return {t:'Oggi: giorno di chiusura', c:'ok', s:piede};
+    return {t:'Oggi: nessuna chiusura ancora', c:'warn', s:piede};
+  }
+  if(consulta()){
+    var sera=turno==='sera', nome=sera?'Chiusura serale':'Pranzo';
+    if(locked) return {t:nome+(sera?' salvata ✓':' salvato ✓'), c:'ok', s:'Da qui si guarda soltanto.'};
+    if(chiuso(date)) return {t:'Giorno di chiusura', c:'ok', s:'Da qui si guarda soltanto.'};
+    return {t:nome+(sera?' non ancora salvata':' non ancora salvato'), c:'warn', s:'Da qui si guarda soltanto.'};
+  }
   if(!locked && chiuso(date))
     return {t:'Giorno di chiusura: non devi fare niente', c:'ok', s:'Il fondo resta quello dell\'ultima chiusura. Per riaprire: ⚙.'};
   var full=isFull();
@@ -2117,6 +2171,7 @@ $('ora').onclick=function(){
 
 /* ===================== ricalcolo ===================== */
 function recalc(){
+  vistaConsulta();
   var full=isFull();
   var contatoP=sumQty(qty);
   var contatoB = barCheck ? (barCheck.contato||0) : 0;
@@ -2664,6 +2719,7 @@ $('bDl').onclick=function(){
 function setLocked(v){
   locked=v;
   document.body.classList.toggle('locked',v);
+  vistaConsulta();
   $('lockB').innerHTML = v
     ? '<span class="badge">Salvato</span>'+(savedBy?' <span class="byline">da '+whoName(savedBy)+'</span>':'')
     : '';
@@ -2956,7 +3012,7 @@ async function addHist(entry){
   await store.set('hist',JSON.stringify(hist));
 }
 async function doSave(){
-  if(locked || caricando || pranzoPresto())return;
+  if(locked || caricando || pranzoPresto() || consulta())return;
   var me = fbAuth.currentUser ? (fbAuth.currentUser.email||'') : '';
   var p={ qty:qty, contato:calc.contatoP, nota:$('fNota').value.trim(), by:me, ts:adessoMs() };
   if(!calc.full && turno==='sera'){
@@ -3029,6 +3085,7 @@ async function doSave(){
   var fondoKo = !!esito && esito[1].indexOf(false)>=0;
   await withTimeout(wHist,2000,null);
   savedBy=me; savedDoc=p;
+  avvisa(datiAvviso(sc,sd,st,p));
   delete drafts[sk];
   if(curKey!==sk){ kvCacheAt=0; renderDone(); renderHist(); if(sc==='principale') archDopo(key(sc,sd,st),sd,JSON.stringify(p)); return; }
   delete drafts[curKey];
@@ -3048,6 +3105,8 @@ function archDopo(id,giorno,raw){
 
 /* ===================== ruolo ===================== */
 function applyRole(){
+  document.body.classList.toggle('capo',isCapo);
+  vistaConsulta();
   if(isStaff){
     cassa='bar';
     $('segC').classList.add('hide');       /* niente selettore cassa */
@@ -3082,8 +3141,179 @@ function savePrefs(){
 }
 function applyView(){
   document.documentElement.classList.toggle('big',big);
-  document.body.classList.toggle('guided',view==='guided');
+  vistaConsulta();
   renderGuided();
+}
+
+/* ===================== avviso a ogni chiusura =====================
+   Parte a ogni chiusura salvata. Il messaggio lo compone e lo spedisce il
+   worker, che lo manda ai telefoni con le notifiche attive.
+   Se la rete manca, l'avviso resta in coda e riparte più tardi.          */
+var avvisiInCorso=false;
+function codaAvvisi(v){
+  try{
+    if(v!==undefined) localStorage.setItem('quadra:avvisi',JSON.stringify(v));
+    return JSON.parse(localStorage.getItem('quadra:avvisi'))||[];
+  }catch(e){ return []; }
+}
+function datiAvviso(c,d,t,p){
+  var x={cassa:c, data:d, turno:t, contato:p.contatoTot!==undefined?p.contatoTot:p.contato, ora:p.ts,
+         chi:whoName(p.by)||'', nota:(p.nota||'').slice(0,200), corretta:!!p.prima};
+  if(p.corr!==undefined){
+    x.corr=p.corr; x.pos=p.pos; x.altri=p.altri; x.diff=p.diff; x.uscite=p.uTot;
+    if(p.satispay) x.satispay=p.satispay.scritto;
+    if(p.psp && typeof p.psp.fuori==='number') x.battuti=r2(p.pos-(p.mance||0)+p.altri-p.psp.fuori);
+  }
+  if(t==='sera' && p.takeTot!==undefined){
+    x.prelevato=r2((p.takeTot||0)+(p.takeTotB||0)); x.fondo=r2((p.keepTot||0)+(p.keepTotB||0));
+  }
+  return x;
+}
+function avvisa(x){
+  var q=codaAvvisi(); q.push({t:Date.now(), x:x}); codaAvvisi(q.slice(-10));
+  inviaAvvisi();
+}
+async function inviaAvvisi(){
+  if(avvisiInCorso || !SATISPAY_URL || !fbAuth.currentUser) return;
+  avvisiInCorso=true;
+  try{
+    var q;
+    while((q=codaAvvisi()).length){
+      var a=q[0];
+      if(Date.now()-a.t < 24*3600*1000){
+        var stop=new AbortController(), scade=setTimeout(function(){ stop.abort(); },15000);
+        try{
+          var tk=await fbAuth.currentUser.getIdToken();
+          var r=await fetch(SATISPAY_URL+'/avviso',{method:'POST',cache:'no-store',signal:stop.signal,
+            headers:{Authorization:'Bearer '+tk,'Content-Type':'application/json'},body:JSON.stringify(a.x)});
+          if(r.status>=500 && r.status!==503) break;      /* si riprova più tardi */
+        }catch(e){ break; }
+        finally{ clearTimeout(scade); }
+      }
+      codaAvvisi(codaAvvisi().slice(1));      /* spedito, rifiutato o vecchio di un giorno */
+    }
+  } finally { avvisiInCorso=false; }
+}
+window.addEventListener('online',inviaAvvisi);
+document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') inviaAvvisi(); });
+
+/* ===================== notifiche di Quadra sul telefono =====================
+   Notifiche del sistema, senza app di negozio. Su iPhone funzionano solo
+   con Quadra aggiunta alla schermata Home. La chiave è del worker.        */
+var ntfChiavePub=null, ntfOccupato=false;
+function ntfVuole(v){
+  try{
+    if(v===true) localStorage.setItem('quadra:notif','1');
+    if(v===false) localStorage.removeItem('quadra:notif');
+    return localStorage.getItem('quadra:notif')==='1';
+  }catch(e){ return false; }
+}
+function ntfPossibile(){ return ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window); }
+function ntfApple(){ return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1); }
+async function ntfChiedi(percorso, corpo){
+  var stop=new AbortController(), scade=setTimeout(function(){ stop.abort(); },15000);
+  try{
+    var tk=await fbAuth.currentUser.getIdToken();
+    var o={cache:'no-store', signal:stop.signal, headers:{Authorization:'Bearer '+tk}};
+    if(corpo){ o.method='POST'; o.headers['Content-Type']='application/json'; o.body=JSON.stringify(corpo); }
+    var r=await fetch(SATISPAY_URL+percorso,o), j={};
+    try{ j=await r.json(); }catch(e){}
+    return {stato:r.status, j:j};
+  }catch(e){ return {stato:0, j:{}}; }
+  finally{ clearTimeout(scade); }
+}
+function ntfByte(t){
+  var b=atob(t.replace(/-/g,'+').replace(/_/g,'/')), u=new Uint8Array(b.length);
+  for(var i=0;i<b.length;i++) u[i]=b.charCodeAt(i);
+  return u;
+}
+async function ntfChiave(){
+  if(ntfChiavePub) return ntfChiavePub;
+  var r=await ntfChiedi('/notifiche/chiave');
+  if(r.stato===200 && r.j.chiave) ntfChiavePub=r.j.chiave;
+  return ntfChiavePub;
+}
+async function ntfSw(){ return withTimeout(navigator.serviceWorker.ready,8000,null); }
+/* iscrive il telefono e lo dice al worker; torna '' se è andata, altrimenti il motivo */
+async function ntfRegistra(){
+  var no='Non riesco ad attivarle: controlla la rete e riprova.';
+  var chiave=await ntfChiave(); if(!chiave) return no;
+  var reg=await ntfSw(); if(!reg) return 'Quadra non è ancora pronta: chiudila e riaprila.';
+  var byte=ntfByte(chiave), s=await reg.pushManager.getSubscription();
+  var vecchia=s && s.options && s.options.applicationServerKey;
+  if(vecchia && new Uint8Array(vecchia).join()!==byte.join()){ await s.unsubscribe(); s=null; }
+  if(!s) s=await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:byte});
+  var r=await ntfChiedi('/notifiche/iscrivi',{iscrizione:s.toJSON()});
+  return r.stato===200 ? '' : (r.j.motivo||no);
+}
+function ntfStato(testo,tasti){
+  $('ntfTxt').textContent=testo;
+  ['ntfSi','ntfProva','ntfNo'].forEach(function(i){ $(i).classList.toggle('hide',tasti.indexOf(i)<0); });
+}
+function ntfDisegna(messaggio){
+  if(!consulta() || !fbAuth.currentUser) return;
+  if(!ntfPossibile()){
+    ntfStato(!ntfApple() ? 'Questo browser non riceve notifiche.'
+      : navigator.standalone ? 'Aggiorna l\'iPhone: per le notifiche serve iOS 16.4 o successivo.'
+      : 'Su iPhone: in Safari tocca Condividi → Aggiungi alla schermata Home, poi apri Quadra da quell\'icona.', []);
+    return;
+  }
+  if(Notification.permission==='denied'){ ntfStato('Le notifiche sono bloccate: riattivale nelle impostazioni del telefono.',[]); return; }
+  if(ntfVuole() && Notification.permission==='granted') ntfStato(messaggio||'Attive su questo telefono ✓',['ntfProva','ntfNo']);
+  else { ntfStato(messaggio||'Ricevi un avviso a ogni chiusura.',['ntfSi']); ntfChiave(); }
+}
+async function ntfAvvio(){
+  if(!consulta()) return;
+  ntfDisegna();
+  if(ntfPossibile() && ntfVuole() && Notification.permission==='granted'){
+    try{ var e=await ntfRegistra(); if(e) ntfDisegna(e); }catch(x){ console.warn('notifiche:',x&&x.message||x); }
+  }
+}
+async function ntfSpegni(){
+  ntfVuole(false);
+  try{
+    var reg=await navigator.serviceWorker.getRegistration(), s=reg && await reg.pushManager.getSubscription();
+    if(s){ await ntfChiedi('/notifiche/togli',{endpoint:s.endpoint}); await s.unsubscribe(); }
+  }catch(e){}
+}
+$('ntfSi').onclick=async function(){
+  if(ntfOccupato) return; ntfOccupato=true;
+  try{
+    var p=await Notification.requestPermission();   /* per primo: iPhone lo vuole dal tocco */
+    if(p!=='granted'){ ntfDisegna(); return; }
+    ntfStato('Attivo…',[]);
+    var err=await ntfRegistra();
+    ntfVuole(!err); ntfDisegna(err);
+  }catch(e){ ntfVuole(false); ntfDisegna('Non riesco ad attivarle: tocca di nuovo.'); }
+  finally{ ntfOccupato=false; }
+};
+$('ntfProva').onclick=async function(){
+  if(ntfOccupato) return; ntfOccupato=true;
+  try{
+    ntfStato('Invio la prova…',[]);
+    var reg=await ntfSw(), s=reg && await reg.pushManager.getSubscription();
+    var r=s ? await ntfChiedi('/notifiche/prova',{endpoint:s.endpoint}) : {stato:404,j:{}};
+    if(r.stato===404){ var e=await ntfRegistra(); s=await reg.pushManager.getSubscription();
+      r=e ? {stato:0,j:{motivo:e}} : await ntfChiedi('/notifiche/prova',{endpoint:s.endpoint}); }
+    ntfDisegna(r.stato===200 ? 'Prova spedita: deve comparire tra pochi secondi.' : (r.j.motivo||'Prova non riuscita: controlla la rete.'));
+  }catch(x){ ntfDisegna('Prova non riuscita: riprova.'); }
+  finally{ ntfOccupato=false; }
+};
+$('ntfNo').onclick=async function(){ ntfStato('Disattivo…',[]); await ntfSpegni(); ntfDisegna(); };
+document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible' && booted && !ntfOccupato) ntfDisegna(); });
+
+/* ===================== telefono: sola consultazione =====================
+   Il titolare su un dispositivo senza cassa assegnata guarda soltanto:
+   niente salva o sblocca, niente impostazioni che valgono per la cassa.  */
+function consulta(){ return isCapo || (!isStaff && getDevice()==='none'); }
+var consVede=false;       /* sul telefono: si sta guardando un check aperto dall'archivio */
+function vistaConsulta(){
+  var c=consulta();
+  if(!c) consVede=false;
+  document.body.classList.toggle('consulta',c);
+  document.body.classList.toggle('casa',c && !consVede);
+  document.body.classList.toggle('nonfatto',c && consVede && !locked);
+  document.body.classList.toggle('guided',view==='guided' && !c);
 }
 
 /* ===================== vista guidata =====================
@@ -3104,7 +3334,7 @@ function guidedSteps(){
 }
 
 function renderGuided(){
-  var guided = view==='guided';
+  var guided = view==='guided' && !consulta();
   if(!guided){
     STEP_ELS.forEach(function(id){ var e=$(id); if(e) e.classList.remove('gh'); });
     $('gnav').classList.add('hide'); $('gfoot').classList.add('hide');
@@ -3198,6 +3428,7 @@ $('pinIn').onkeydown=function(e){ if(e.key==='Enter') $('pinOk').click(); };
 
 /* chiede il PIN se impostato: ogni volta, senza tenere niente sbloccato */
 async function requirePin(title,sub){
+  if(isCapo) return true;          /* il suo accesso basta: non può cambiare niente */
   await loadPin();
   if(!pinData && !pinErr) return true;
   leggiTentativi();
@@ -3404,6 +3635,7 @@ function histRow(h, onPick, grouped){
     /* dall'archivio il PIN è già stato chiesto; dagli ultimi check serve per i giorni passati */
     if(onPick) apriPassato(); else if(!(await permessoGiorno(h.d))) return;
     cassa=h.c; date=h.d; turno=h.t;
+    if(consulta()){ consVede=true; vistaConsulta(); }
     if(onPick) onPick();
     load(); window.scrollTo({top:0,behavior:'smooth'});
   };
@@ -3413,7 +3645,8 @@ function histRow(h, onPick, grouped){
 function renderHist(){
   var l=$('histList'), all=visibleHist();
   var vis=all.filter(function(h){ return h.t!=='apertura' && h.t!=='pomeriggio'; });
-  $('allBtn').classList.toggle('hide', all.length<=Math.min(4,vis.length));
+  $('allBtn').classList.toggle('hide', !consulta() && all.length<=Math.min(4,vis.length));
+  if(consulta() && calc.contatoP!==undefined) renderOra();
   if(!vis.length){ l.innerHTML='<div class="hempty">Nessun check registrato.</div>'; return; }
   l.innerHTML='';
   vis.slice(0,4).forEach(function(h){ l.appendChild(histRow(h)); });
@@ -3592,12 +3825,18 @@ async function tornaAllaLista(){
   var t=torna;
   if(t && Date.now()>t.fino && !(await requirePin())) return;
   torna=null; mostraTorna();
+  if(consulta()){ consVede=false; vistaConsulta(); renderOra(); }
   $('aprDet').classList.add('hide');
   if(!t) return;
   renderArchive(); $('archive').classList.remove('hide');
   $('arcBody').scrollTop=t.scroll;
 }
 $('backArc').onclick=tornaAllaLista;
+$('backCasa').onclick=function(){
+  consVede=false; torna=null; mostraTorna();
+  date=servizioDate(); turno='pranzo';
+  vistaConsulta(); load(); window.scrollTo(0,0);
+};
 $('arcClose').onclick=function(){ $('archive').classList.add('hide'); };
 $('archive').onclick=function(e){ if(e.target===$('archive')) $('archive').classList.add('hide'); };
 Array.prototype.forEach.call(document.querySelectorAll('#arcC button'), function(b){
@@ -3893,6 +4132,7 @@ var aprKind='apertura';         /* quale conteggio è a schermo: 'apertura' o 'p
 var aprPrimo=null, aprPrimoKey='', aprQty={}, aprStep=1, aprCassa=null, aprDay=null, aprRef=null, aprRefErr=false, aprChecking=false, aprSaving=false;
 
 function getDevice(){
+  if(isCapo) return 'none';
   try{ var v=localStorage.getItem('quadra:device'); return (v==='principale'||v==='bar')?v:'none'; }
   catch(e){ return 'none'; }
 }
@@ -4359,7 +4599,8 @@ function renderDevSet(){
     if(b.dataset.v==='principale') b.classList.toggle('hide',isStaff);
   });
   $('vsDevDesc').textContent = cur==='none'
-    ? 'Nessun blocco su questo dispositivo (adatto al telefono del titolare).'
+    ? (isStaff ? 'Nessun blocco su questo dispositivo.'
+        : 'Archivio (telefono del titolare): dashboard e storici, si guarda soltanto. Per contare o cambiare le impostazioni della cassa scegli Principale.')
     : 'Alle 17:30 ricorda la chiusura del pranzo. Alle 10:30 e alle 17:45 chiede il conteggio della '+CASSE[cur].nome.toLowerCase()+
       ' e non si usa finché non è fatto. Si salta solo con il PIN del titolare'+(pinData?'.':' — che non è ancora impostato.');
 }
@@ -4369,7 +4610,7 @@ Array.prototype.forEach.call(document.querySelectorAll('#vsDevSeg button'),funct
     if(b.dataset.v===cur) return;
     /* assegnare una cassa è libero; toglierla o cambiarla spegne un blocco: serve il PIN */
     if(cur!=='none' && !(await requirePin('Conteggi di questo dispositivo','Serve il PIN del titolare'))) return;
-    setDevice(b.dataset.v); renderDevSet(); renderManca(); checkApertura(); checkPranzo();
+    setDevice(b.dataset.v); consVede=false; renderDevSet(); vistaConsulta(); ntfDisegna(); renderGuided(); renderHist(); recalc(); renderManca(); checkApertura(); checkPranzo();
   };
 });
 
@@ -4783,7 +5024,7 @@ async function archivia_giorni(da,a,appena){
 function archivioAggiorna(opzioni){
   var o=opzioni||{};
   var passo=archCoda.then(async function(){
-    if(isStaff || !fbAuth.currentUser) return;
+    if(isStaff || isCapo || !fbAuth.currentUser) return;
     var m=archMem(), oggi=servizioDate(), daFare=m.daFare||[];
     try{
       var tutto=o.tutto || !m.recupero;
@@ -5000,6 +5241,7 @@ function dbDettaglio(d){
 }
 
 function dbCopiaTesto(){
+  if(isCapo) return '';            /* le copie le scarica il titolare */
   if(db.copia===null) return '';
   if(!db.copia) return 'Non hai ancora scaricato una copia dei dati.';
   var g=Math.floor((adessoMs()-db.copia)/86400000);
@@ -5208,9 +5450,11 @@ function dbChiudi(){
 }
 async function dbApri(){
   if(isStaff) return;
-  await loadPin();
-  if(!pinData){ $('dashNota').textContent='Per la dashboard serve un PIN: impostalo in ⚙, o controlla la connessione.'; return; }
-  if(!(await requirePin('Dashboard','Serve il PIN del titolare'))) return;
+  if(!isCapo){
+    await loadPin();
+    if(!pinData){ $('dashNota').textContent='Per la dashboard serve un PIN: impostalo in ⚙, o controlla la connessione.'; return; }
+    if(!(await requirePin('Dashboard','Serve il PIN del titolare'))) return;
+  }
   db.vista='mese'; db.ym=servizioDate().slice(0,7); db.giorno=null; db.tutte=false;
   $('dash').classList.remove('hide'); document.body.classList.add('dbaperta'); $('dash').scrollTop=0;
   $('dbBody').innerHTML='<div class="dbc">Carico l\'archivio…</div>';
@@ -5273,10 +5517,12 @@ onAuthStateChanged(fbAuth, async function(user){
     if(!confirm('Uscire dall\'account su questo dispositivo?'))return;
     /* dove ci sono i conteggi obbligatori, uscire li spegnerebbe */
     if(getDevice()!=='none' && !(await requirePin('Esci','Serve il PIN del titolare'))) return;
+    if(ntfVuole()) await withTimeout(ntfSpegni(),6000,null);   /* questo telefono non riceve più */
     stopLive();
     await signOut(fbAuth);
   };
   isStaff = (user.uid===STAFF_UID);
+  isCapo = (user.uid===CAPO_UID);
   applyRole();
 
   if(booted) return;
@@ -5300,10 +5546,12 @@ onAuthStateChanged(fbAuth, async function(user){
   /* se un dato rovinato ferma la schermata, sincronizzazione e blocchi partono lo stesso */
   try{ await load(); renderDone(); }catch(e){ console.error(e); caricando=false; }
   startLive();
+  inviaAvvisi();
   startAperturaWatch();
   satGiro();
   archivioAggiorna();
   dbNotaCopia();
+  ntfAvvio();
 });
 })();
 
