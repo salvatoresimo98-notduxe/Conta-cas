@@ -190,8 +190,8 @@ body.consulta #vsDati>:nth-child(-n+3){display:none !important;}
 body.consulta.nonfatto .cols .card:not(#cPromemoria),body.consulta.nonfatto #cNota,
 body.consulta.nonfatto #cActs,body.consulta.nonfatto #verd{display:none !important;}
 /* la prima pagina del telefono è l'archivio: niente conteggio né frecce dei giorni */
-body.casa .cols,body.casa #segT,body.casa .dnav,body.casa #manBtn,body.casa #lockB{display:none !important;}
-body.consulta #manBtn{display:none !important;}
+body.casa .cols,body.casa #segT,body.casa .dnav,body.casa #manBtn,body.casa #risBtn,body.casa #lockB{display:none !important;}
+body.consulta #manBtn,body.consulta #risBtn,body.consulta #aAdd{display:none !important;}
 #backCasa{display:none;}
 body.consulta:not(.casa) #backCasa{display:inline-block;}
 body.consulta #backArc:not(.hide) + #backCasa{display:none;}
@@ -273,6 +273,16 @@ html.big .verd .big{font-size:1.5rem;}
 
 /* ============ acconti ============ */
 .addrow{display:flex;gap:7px;}
+#accSheet,#risSheet{position:fixed;inset:0;z-index:92;background:rgba(31,29,24,.5);display:flex;align-items:center;justify-content:center;padding:14px;}
+#accSheet .gbody,#risSheet .gbody{overflow-y:auto;}
+.apriacc{width:100%;min-height:44px;border:1px solid var(--rule);border-radius:10px;background:var(--card);font:inherit;font-weight:800;font-size:.85rem;color:var(--ink);}
+#accList .urow{flex-wrap:wrap;}
+#risIn{width:100%;height:48px;box-sizing:border-box;margin-top:6px;text-align:right;padding:0 12px;font-family:'JetBrains Mono',monospace;font-size:1.2rem;font-weight:700;border:1px solid var(--rule);border-radius:10px;background:var(--card);}
+#risOk{width:100%;min-height:48px;margin-top:10px;border-radius:10px;border:2px solid var(--ink);background:var(--card);font:inherit;font-weight:800;color:var(--ink);}
+.risr{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--rule);font-size:.85rem;}
+.risr b{font-family:'JetBrains Mono',monospace;margin-left:auto;}
+.risr.void{color:var(--faint);text-decoration:line-through;}
+.risr button{border:1px solid var(--rule);background:var(--card);border-radius:8px;min-height:34px;padding:0 10px;font:inherit;font-size:.75rem;font-weight:700;}
 .addrow .add{flex:1;}
 .urow.acc input.i,.urow.acc select{border-color:#d9c9a8;}
 .urow select{flex:1;height:38px;padding:0 8px;font-family:inherit;font-size:.86rem;
@@ -604,7 +614,8 @@ body.casa #ntf{display:block;}
 .ntfb{display:flex;gap:8px;flex-wrap:wrap;}
 .ntfb button{margin-top:10px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--rule);background:var(--card);font:inherit;font-weight:800;font-size:.85rem;color:var(--ink);}
 #ntfSi{border:2px solid var(--ink);flex:1;}
-body.capo #vsVista,body.capo #vsDev,body.capo #vsPin,body.capo #vsDati,body.capo #helpBtn,body.capo .conpin{display:none !important;}
+body.capo #vsVista,body.capo #vsDev,body.capo #vsPin,body.capo #vsDati,body.capo .conpin{display:none !important;}
+body.capo #helpBtn{width:auto;padding:0 14px;border-radius:999px;border:2px solid var(--ink);color:var(--ink);font-weight:800;}
 
 .hide{display:none !important;}
 </style>
@@ -740,6 +751,39 @@ body.capo #vsVista,body.capo #vsDev,body.capo #vsPin,body.capo #vsDati,body.capo
     <div class="gfoot">
       <button class="gnav" id="csNo">Annulla</button>
       <button class="gnav p" id="csYes">Salva</button>
+    </div>
+  </div>
+</div>
+
+<div id="accSheet" class="hide">
+  <div class="gbox" style="max-width:400px">
+    <div class="ghead">
+      <div><div class="gtitle">Acconti</div><div class="gstep" id="accSub"></div></div>
+      <button class="gclose" id="accSheetX" aria-label="Chiudi">×</button>
+    </div>
+    <div class="gbody">
+      <div id="accPranzo"></div>
+      <div id="accList"></div>
+      <div class="hempty" id="accVuoto">Nessun acconto qui.</div>
+      <button class="add" id="aAdd">+ Acconto</button>
+      <div class="vsd" id="accNota"></div>
+    </div>
+  </div>
+</div>
+
+<div id="risSheet" class="hide">
+  <div class="gbox" style="max-width:380px">
+    <div class="ghead">
+      <div><div class="gtitle">Aggiungi dalla riserva</div><div class="gstep" id="risSub"></div></div>
+      <button class="gclose" id="risX" aria-label="Chiudi">×</button>
+    </div>
+    <div class="gbody">
+      <div class="seg vsseg" id="risCassa"><button type="button" data-v="principale">Principale</button><button type="button" data-v="bar">Bar</button></div>
+      <label class="vsl" for="risIn" style="display:block;margin-top:12px">Quanto metti nel cassetto (€)</label>
+      <input type="number" id="risIn" min="0" step="0.01" inputmode="decimal" placeholder="0,00">
+      <button type="button" id="risOk">Aggiungi<span class="conpin"> (PIN)</span></button>
+      <div class="vsd" id="risMsg"></div>
+      <div id="risList"></div>
     </div>
   </div>
 </div>
@@ -933,6 +977,7 @@ body.capo #vsVista,body.capo #vsDev,body.capo #vsPin,body.capo #vsDati,body.capo
       <span class="today" id="today">oggi</span>
     </div>
     <button class="manbtn" id="manBtn" title="Registra una mancia pagata con il POS">＋ Mancia POS</button>
+    <button class="manbtn" id="risBtn" title="Soldi presi dalla riserva e messi nel cassetto">＋ Riserva</button>
     <button class="helpb" id="viewBtn" aria-label="Vista" title="Vista">⚙</button>
     <button class="helpb" id="helpBtn" aria-label="Guida">?</button>
     <span id="lockB"></span>
@@ -981,6 +1026,12 @@ body.capo #vsVista,body.capo #vsDev,body.capo #vsPin,body.capo #vsDati,body.capo
 
   <!-- ===== colonna B : dati, esito, chiusura ===== -->
   <div class="colB">
+
+    <div class="card hide" id="cRis">
+      <div class="chead"><h2>Dalla riserva</h2><span class="hint">soldi aggiunti al cassetto</span>
+        <span class="live" id="risTot">€ 0,00</span></div>
+      <div id="risRighe"></div>
+    </div>
 
     <div class="card" id="cIncassi">
       <div class="chead"><h2 id="incTitle">Incassi</h2></div>
@@ -1032,8 +1083,12 @@ body.capo #vsVista,body.capo #vsDev,body.capo #vsPin,body.capo #vsDati,body.capo
       <div id="uList"></div>
       <div class="addrow">
         <button class="add" id="uAdd">+ Uscita</button>
-        <button class="add" id="aAdd">+ Acconto</button>
       </div>
+    </div>
+
+    <div class="card" id="cAcc">
+      <div class="chead"><h2>Acconti</h2><span class="hint" id="accHint">a parte: non toccano la cassa</span></div>
+      <button type="button" class="apriacc" id="accApri">Apri acconti<span class="conpin"> (PIN)</span></button>
     </div>
 
     <div class="card hide" id="cTotale">
@@ -1164,7 +1219,7 @@ body.capo #vsVista,body.capo #vsDev,body.capo #vsPin,body.capo #vsDati,body.capo
 </div>
 
 <div class="foot">
-  <div id="appVer" style="font-weight:800">Quadra — versione v2.1</div>
+  <div id="appVer" style="font-weight:800">Quadra — versione v2.2</div>
 </div>
 </div>
 
@@ -1583,8 +1638,14 @@ function buildGrid(){
 }
 
 /* ===================== uscite ===================== */
+/* gli acconti il titolare li dà a parte: non escono dal cassetto. Solo un check salvato
+   prima della v2.2 con un acconto dentro resta calcolato com'era (tolto dalla cassa) */
+function accDentro(e){
+  return !!(e && !e.accFuori && (e.uscite||[]).some(function(u){ return u.tipo==='acconto' && num(u.importo); }));
+}
+function valeInCassa(u,vecchio){ return u.tipo!=='acconto' || vecchio; }
 function renderUscite(){
-  var l=$('uList'); l.innerHTML='';
+  var l=$('uList'), la=$('accList'); l.innerHTML=''; la.innerHTML='';
   uscite.forEach(function(u,i){
     var r=document.createElement('div');
     var isAcc = u.tipo==='acconto';
@@ -1598,6 +1659,7 @@ function renderUscite(){
       sel.innerHTML='<option value="">— scegli —</option>'+names.map(function(n){
         return '<option'+(n===u.motivo?' selected':'')+'>'+esc(n)+'</option>'; }).join('');
       sel.onchange=function(){ u.motivo=sel.value; };
+      sel.disabled=locked;
       var pb=document.createElement('button'); pb.className='perbtn'; pb.textContent='＋';
       pb.title='Gestisci persone';
       pb.onclick=function(){ if(locked)return; openPersone(); };
@@ -1612,11 +1674,142 @@ function renderUscite(){
     var a=document.createElement('input'); a.className='i'; a.type='number'; a.step='0.01';
     a.inputMode='decimal'; a.placeholder='0,00'; a.value=u.importo||'';
     a.oninput=function(){ u.importo=a.value; recalc(); };
+    if(isAcc) a.disabled=locked;
     var x=document.createElement('button'); x.className='x'; x.textContent='×';
     x.onclick=function(){ if(locked)return; uscite.splice(i,1); renderUscite(); recalc(); };
-    r.appendChild(a); r.appendChild(x); l.appendChild(r);
+    r.appendChild(a); r.appendChild(x); (isAcc?la:l).appendChild(r);
   });
+  var prima=(turno==='sera' && refPranzo && refPranzo.uscite || []).filter(function(u){ return u.tipo==='acconto' && num(u.importo); });
+  $('accPranzo').innerHTML=prima.map(function(u){
+    return '<div class="risr"><span>'+esc(u.motivo||'senza nome')+' · a pranzo</span><b>'+eur(num(u.importo))+'</b></div>';
+  }).join('');
+  $('accVuoto').classList.toggle('hide',!!(prima.length || la.children.length));
 }
+/* gli acconti si aprono solo col PIN */
+function openAcc(){
+  renderUscite();
+  $('accSub').textContent=(turno==='sera'?'Sera':'Pranzo')+' · '+fmtD(date);
+  $('accNota').textContent=consulta() ? '' : locked ? 'Check già salvato: per cambiarli sbloccalo.' : 'Restano registrati quando salvi il check.';
+  $('accSheet').classList.remove('hide');
+}
+function closeAcc(){ $('accSheet').classList.add('hide'); }
+$('accApri').onclick=async function(){
+  if(caricando) return;
+  var k=curKey;
+  if(!(await requirePin('Acconti','Serve il PIN del titolare'))) return;
+  if(k===curKey) openAcc();
+};
+$('accSheetX').onclick=closeAcc;
+$('accSheet').onclick=function(e){ if(e.target===$('accSheet')) closeAcc(); };
+document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='hidden') closeAcc(); });
+
+/* ===================== dalla riserva =====================
+   Soldi presi dalla riserva e messi nel cassetto durante il servizio:
+   contano nel contante atteso. Serve il PIN, resta chi e quando.      */
+var ris=[], risUnsub=null, risWatchDate=null, risCassaSel='principale';
+function risQuery(d){ var a='riserva_'+d+'_'; return query(collection(fbDb,'kv'), orderBy('__name__'), startAt(a), endAt(a+'\uf8ff')); }
+function risParse(snap){
+  var out=[];
+  snap.forEach(function(x){
+    try{ var o=JSON.parse(x.data().v); o.id=x.id; if(num(o.imp)>0 && CASSE[o.cassa]) out.push(o); }catch(e){}
+  });
+  return out.sort(function(a,b){ return (a.ts||0)-(b.ts||0); });
+}
+async function risLeggi(d){
+  try{ var sn=await withTimeout(getDocs(risQuery(d)),4000,null); return sn ? risParse(sn) : []; }catch(e){ return []; }
+}
+function watchRis(){
+  if(risWatchDate===date && risUnsub) return;
+  stopRis(); risWatchDate=date;
+  try{
+    var d=date;
+    risUnsub=onSnapshot(risQuery(d), function(sn){
+      if(d!==date) return;
+      ris=risParse(sn); recalc();
+      if(!$('risSheet').classList.contains('hide')) renderRisSheet();
+    }, function(){});
+  }catch(e){}
+}
+function stopRis(){ if(risUnsub){ risUnsub(); risUnsub=null; } risWatchDate=null; }
+/* quelle che entrano nel check aperto; il pranzo non vede quelle messe dopo la sua chiusura */
+function risSchermata(){
+  var casse=isFull() ? (conBar?['principale','bar']:['principale']) : [cassa];
+  return ris.filter(function(x){ return !x['void'] && casse.indexOf(x.cassa)>=0 && (turno!=='pranzo' || !x.dopoPranzo); });
+}
+function risSomma(a){ return r2(a.reduce(function(t,x){ return t+num(x.imp); },0)); }
+function renderRis(tot){
+  var v=risSchermata();
+  if(locked && !tot) v=[];
+  if(locked && savedDoc) v=v.filter(function(x){ return x.ts<=(savedDoc.ts||0); });
+  $('cRis').classList.toggle('hide',!tot);
+  $('risTot').textContent=eur(tot);
+  $('risRighe').innerHTML=v.map(function(x){
+    return '<div class="risr"><span>'+hhmm(x.ts)+' · '+whoName(x.by)+(x.cassa==='bar'?' · bar':'')+'</span><b>+ '+eur(num(x.imp))+'</b></div>';
+  }).join('');
+}
+async function risChiusa(c,d,t){
+  var raw=await store.get(key(c,d,t)); if(!raw) return false;
+  try{ return !JSON.parse(raw).riaperto; }catch(e){ return true; }
+}
+var risGiorno=null, risOggi=[], risInCorso=false;
+function renderRisSheet(){
+  var due=!isStaff && barInUso;
+  $('risCassa').classList.toggle('hide',!due);
+  Array.prototype.forEach.call(document.querySelectorAll('#risCassa button'),function(b){ b.classList.toggle('on',b.dataset.v===risCassaSel); });
+  $('risSub').textContent='servizio di '+(risGiorno===today()?'oggi':'ieri')+' · '+fmtD(risGiorno)+' · '+CASSE[risCassaSel].nome;
+  var v=(risWatchDate===risGiorno ? ris : risOggi);
+  $('risList').innerHTML=v.map(function(x){
+    return '<div class="risr'+(x['void']?' void':'')+'"><span>'+hhmm(x.ts)+' · '+whoName(x.by)+' · '+CASSE[x.cassa].nome.replace('Cassa ','')+'</span><b>+ '+eur(num(x.imp))+'</b>'+
+      (x['void']?'':'<button type="button" data-id="'+x.id+'">annulla</button>')+'</div>';
+  }).join('');
+}
+async function openRis(){
+  risGiorno=servizioDate();
+  risCassaSel=isStaff ? 'bar' : (barInUso ? (deviceCassa()||cassa) : 'principale');
+  $('risIn').value=''; $('risMsg').textContent=''; $('risList').innerHTML='';
+  $('risSheet').classList.remove('hide');
+  risOggi=await risLeggi(risGiorno); renderRisSheet();
+  setTimeout(function(){ $('risIn').focus(); },60);
+}
+function closeRis(){ $('risSheet').classList.add('hide'); }
+$('risBtn').onclick=openRis;
+$('risX').onclick=closeRis;
+$('risSheet').onclick=function(e){ if(e.target===$('risSheet')) closeRis(); };
+Array.prototype.forEach.call(document.querySelectorAll('#risCassa button'),function(b){
+  b.onclick=function(){ risCassaSel=b.dataset.v; renderRisSheet(); };
+});
+/* a giornata chiusa i soldi non entrano più in nessun conto di quel giorno */
+async function risBloccata(c,d){
+  return (await risChiusa(c,d,'sera')) || (c==='bar' && await risChiusa('principale',d,'sera'));
+}
+$('risOk').onclick=async function(){
+  if(risInCorso) return;
+  var imp=r2(num($('risIn').value)), c=risCassaSel, d=risGiorno;
+  if(!(imp>0)){ $('risMsg').textContent='Scrivi quanto stai mettendo nel cassetto.'; return; }
+  risInCorso=true;
+  try{
+    if(await risBloccata(c,d)){ $('risMsg').textContent='La serata è già chiusa: per aggiungere soldi sblocca prima la chiusura.'; return; }
+    if(!(await requirePin('Dalla riserva','Aggiungi '+eur(imp)+' · PIN del titolare'))) return;
+    var ts=Math.round(adessoMs());
+    var x={cassa:c, d:d, imp:imp, ts:ts, by:fbAuth.currentUser?(fbAuth.currentUser.email||''):'',
+      dopoPranzo:!!((await store.get(key(c,d,'pranzo'))) || (await store.get(key('principale',d,'pranzo'))))};
+    var id='riserva_'+d+'_'+ts+'_'+Math.floor(Math.random()*1e4);
+    var ok=await withTimeout(store.set(id,JSON.stringify(x)),4000,true);
+    if(!ok){ $('risMsg').textContent='Non salvato: riprova.'; return; }
+    $('risIn').value=''; $('risMsg').textContent='Aggiunti '+eur(imp)+': Quadra li conta nel contante atteso.';
+    risOggi=await risLeggi(d); renderRisSheet();
+  } finally { risInCorso=false; }
+};
+$('risList').onclick=async function(ev){
+  var b=ev.target.closest('button[data-id]'); if(!b) return;
+  var id=b.dataset.id, d=risGiorno;
+  var x=(risWatchDate===d?ris:risOggi).filter(function(y){ return y.id===id; })[0]; if(!x) return;
+  if(await risBloccata(x.cassa,d)){ $('risMsg').textContent='La serata è già chiusa: sblocca prima la chiusura.'; return; }
+  if(!(await requirePin('Annulla aggiunta','Serve il PIN del titolare'))) return;
+  var n={cassa:x.cassa, d:x.d, imp:x.imp, ts:x.ts, by:x.by, dopoPranzo:!!x.dopoPranzo, 'void':true, voidBy:fbAuth.currentUser?(fbAuth.currentUser.email||''):''};
+  await withTimeout(store.set(id,JSON.stringify(n)),4000,true);
+  risOggi=await risLeggi(d); renderRisSheet();
+};
 
 /* ============ elenco persone ============ */
 async function loadPersone(){
@@ -1994,7 +2187,7 @@ function confronto(){
   if(!p || !calc.full || !calc.ready) return null;
   if(!locked && ($('fPos').value==='' || $('fAltri').value==='' || $('fSat').value==='')) return null;
   var elQ=r2(calc.pos-calc.mance+calc.altri), attesi=r2(p.totale-p.fuori);
-  var entrati=r2(calc.contato-calc.fondoP-calc.fondoB+calc.uTot);
+  var entrati=r2(calc.contato-calc.fondoP-calc.fondoB+calc.uTot-(calc.ris||0));
   return {p:p, elQ:elQ, el:r2(elQ-p.fuori), entrati:entrati, attesi:attesi, cash:r2(entrati-attesi),
           corrDiverso:Math.abs(calc.corr-p.totale)>0.005};
 }
@@ -2035,8 +2228,29 @@ function hintCorr(){
 
 /* ===================== riga "Adesso": la prossima cosa da fare ===================== */
 var oraVai=null;
+function esitoParole(d){
+  if(d===null||d===undefined) return 'salvata';
+  return Math.abs(d)<0.005 ? 'la cassa quadra ✓' : d<0 ? 'mancano '+eur(-d) : 'ci sono '+eur(d)+' in più';
+}
+function oraCapo(){
+  if(!consVede){
+    var oggi=servizioDate();
+    var trova=function(t){ return hist.filter(function(h){ return h.c==='principale' && h.d===oggi && h.t===t && !h.aperto; })[0]; };
+    var x=trova('sera'), sera=!!x; if(!x) x=trova('pranzo');
+    if(x) return {t:(sera?'Oggi è tutto chiuso: ':'Pranzo di oggi: ')+esitoParole(x.diff), c:(x.diff===null||Math.abs(x.diff)<0.005)?'ok':'warn',
+      s:(sera?'':'La sera non è ancora chiusa. ')+'Tocca un giorno qui sotto per vedere i conti. Info spiega tutto.'};
+    if(chiuso(oggi)) return {t:'Oggi il locale è chiuso', c:'ok', s:'Sotto trovi i giorni passati. Info spiega tutto.'};
+    return {t:'Oggi ancora nessuna chiusura', s:'Quando la salvano ti arriva la notifica. Intanto guarda i giorni passati.'};
+  }
+  var nome=(turno==='sera'?'Sera':'Pranzo')+' di '+fmtD(date);
+  if(!locked) return {t:nome+': non ancora chiuso', c:'warn', s:'Quando lo salvano, qui compaiono i conti.'};
+  if(!calc.full) return {t:nome+': bar contato ✓', c:'ok', s:'Sono i soldi trovati nel cassetto del bar.'};
+  return {t:nome+': '+esitoParole(calc.diff), c:Math.abs(calc.diff)<0.005?'ok':'warn',
+    s:'Atteso = soldi che ci dovevano essere. Contato = soldi trovati nel cassetto.'};
+}
 function oraStato(){
   if(calc.contatoP===undefined) return null;
+  if(isCapo) return oraCapo();
   if(consulta() && !consVede){
     var oggi=servizioDate();
     var fatto=function(t){ return hist.some(function(h){ return h.c==='principale' && h.d===oggi && h.t===t && !h.aperto; }); };
@@ -2179,7 +2393,11 @@ function recalc(){
 
   var fondoP=num($('fFondo').value), fondoB=num($('fFondoBar').value);
   var corr=num($('fCorr').value), pos=num($('fPos').value), altri=r2(num($('fSat').value)+num($('fAltri').value));
-  var uSera = full ? uscite.reduce(function(s,u){return s+num(u.importo);},0) : 0;
+  var vecchio=accDentro(savedDoc);
+  var uSera = full ? uscite.reduce(function(s,u){return s+(valeInCassa(u,vecchio)?num(u.importo):0);},0) : 0;
+  var risTot = locked ? num(savedDoc && savedDoc.ris) : risSomma(risSchermata());
+  renderRis(risTot);
+  $('accHint').textContent = vecchio ? 'check vecchio: erano tolti dalla cassa' : 'a parte: non toccano la cassa';
   var uTot  = full ? r2(uSera + uscitePranzo) : 0;
 
   $('live').textContent=eur(contatoP);
@@ -2208,7 +2426,7 @@ function recalc(){
   $('manVal').textContent = eur(full ? (manceEff>0 ? manceSaved : manceSum(mance)) : 0);
   $('manRowHint').textContent = manceEff>0 ? 'check salvato col vecchio calcolo: tolte dal POS'
                                            : 'già dentro POS e corrispettivi: non cambiano i conti';
-  var atteso = full ? r2(fondoP+fondoB+corr-(pos-manceEff)-altri-uTot) : null;
+  var atteso = full ? r2(fondoP+fondoB+corr-(pos-manceEff)-altri-uTot+risTot) : null;
   var diff   = full ? r2(contatoTot-atteso) : null;
   /* regola ferma: la chiusura serale non parte senza il check
      del pranzo della stessa cassa, per entrambe le casse */
@@ -2265,7 +2483,7 @@ function recalc(){
 
   calc={contatoP:contatoP,contatoB:contatoB,contato:contatoTot,
         fondoP:fondoP,fondoB:fondoB,corr:corr,pos:pos,altri:altri,mance:manceEff,
-        uSera:uSera,uPranzo:uscitePranzo,uTot:uTot,
+        uSera:uSera,uPranzo:uscitePranzo,uTot:uTot,ris:risTot,
         atteso:atteso,diff:diff,ready:ready,full:full};
 
   if(turno==='sera') renderChiusura();
@@ -2567,6 +2785,7 @@ function buildSummary(){
   if(calc.full){
     L.push(ln('Fondo principale', eur(calc.fondoP)));
     if(conBar || calc.fondoB) L.push(ln('Fondo bar', eur(calc.fondoB)));
+    if(calc.ris) L.push(ln('Dalla riserva','+ '+eur(calc.ris)));
     L.push(ln('Corrispettivi', eur(calc.corr)));
     if(calc.pos)   L.push(ln('POS / carte','− '+eur(calc.pos)));
     if(calc.mance) L.push(ln('  di cui mance','+ '+eur(calc.mance)));
@@ -2581,7 +2800,7 @@ function buildSummary(){
         if(num(u.importo) && u.tipo!=='acconto')
           L.push('  · '+pad((u.motivo||'senza causale').slice(0,16),17)+padL(eur(num(u.importo)),13));
       });
-      var acc=uscite.filter(function(u){ return u.tipo==='acconto' && num(u.importo); });
+      var acc=accDentro(savedDoc) ? uscite.filter(function(u){ return u.tipo==='acconto' && num(u.importo); }) : [];
       if(acc.length){
         L.push('  Acconti:');
         acc.forEach(function(u){
@@ -2867,9 +3086,11 @@ async function load(){
        i corrispettivi serali comprendono anche il pranzo, quindi
        vanno sottratte anche qui, senza ridigitarle */
     if(refPranzo && refPranzo.uscite){
-      refPranzo.uscite.forEach(function(u){ uscitePranzo=r2(uscitePranzo+num(u.importo)); });
+      refPranzo.uscite.forEach(function(u){ if(valeInCassa(u,accDentro(refPranzo))) uscitePranzo=r2(uscitePranzo+num(u.importo)); });
     }
   }
+
+  if(risWatchDate!==date){ ris=await risLeggi(date); if(mio!==giroCarico) return; }
 
   Array.prototype.forEach.call(document.querySelectorAll('#segC button'),
     function(b){ b.classList.toggle('on',b.dataset.v===cassa); });
@@ -2880,6 +3101,8 @@ async function load(){
   $('notToday').classList.toggle('hide', date===servizioDate() || date===today());
   $('cIncassi').classList.toggle('hide',!full);
   $('cUscite').classList.toggle('hide',!full);
+  $('cAcc').classList.toggle('hide',!full);
+  closeAcc();
   $('cChiusura').classList.toggle('hide', turno!=='sera');
   $('incTitle').textContent = turno==='pranzo'?'Incassi del pranzo':'Incassi dell\'intera giornata';
   $('corrHint').textContent = 'Passepartout → Chiusura giornaliera → Totale incassato';
@@ -2949,7 +3172,7 @@ async function load(){
   gStep = locked ? 99 : 0;
   renderGuided();
   if(liveHist) watchCurrent();
-  watchMance();
+  watchMance(); watchRis();
   caricando=false; chiediLettura();
   renderSat(); satAvviso();
   if(locked && turno==='sera' && isFull()){ satRicorda(date); satControllaDopo(date); }
@@ -3020,7 +3243,9 @@ async function doSave(){
     p.takeTot=chiusura.takeTot; p.target=targetOverride; p.integ=integ;
   }
 
+  if(calc.ris) p.ris=calc.ris;
   if(calc.full){
+    if(!accDentro(savedDoc)) p.accFuori=true;
     p.uscite=uscite; p.fondoP=calc.fondoP; p.fondoB=calc.fondoB;
     p.corr=calc.corr; p.pos=calc.pos; p.altri=calc.altri; p.uTot=calc.uTot;
     p.contatoBar=calc.contatoB; p.contatoTot=calc.contato;
@@ -3105,6 +3330,7 @@ function archDopo(id,giorno,raw){
 
 /* ===================== ruolo ===================== */
 function applyRole(){
+  $('helpBtn').textContent=isCapo?'Info':'?';
   document.body.classList.toggle('capo',isCapo);
   vistaConsulta();
   if(isStaff){
@@ -3319,14 +3545,14 @@ function vistaConsulta(){
 /* ===================== vista guidata =====================
    Stessi dati, stessi calcoli, stessa pagina: cambia solo che le
    sezioni vengono mostrate un passo alla volta.                   */
-var STEP_ELS=['cConta','cPromemoria','cIncassi','cUscite','cTotale','verd','cPsp','cConfronto','cChiusura','cNota','cActs','cShare','cVersioni'];
+var STEP_ELS=['cConta','cPromemoria','cRis','cIncassi','cUscite','cAcc','cTotale','verd','cPsp','cConfronto','cChiusura','cNota','cActs','cShare','cVersioni'];
 function vis(id){ var e=$(id); return e && !e.classList.contains('hide'); }
 
 function guidedSteps(){
   var st=[];
-  st.push({t:'Conta il contante', s: inEuro ? 'Banconote a pezzi, monete in euro' : 'Inserisci le quantità per ogni taglio', els:['cConta','cPromemoria']});
+  st.push({t:'Conta il contante', s: inEuro ? 'Banconote a pezzi, monete in euro' : 'Inserisci le quantità per ogni taglio', els:['cConta','cPromemoria','cRis']});
   if(vis('cIncassi')) st.push({t:'Incassi', s:'Corrispettivi, POS e altri pagamenti', els:['cIncassi']});
-  if(vis('cUscite'))  st.push({t:'Uscite e acconti', s:'Soldi usciti dal cassetto senza una vendita', els:['cUscite']});
+  if(vis('cUscite'))  st.push({t:'Uscite e acconti', s:'Spese dal cassetto; acconti a parte', els:['cUscite','cAcc']});
   var ver=['cTotale','cPsp','cConfronto','cChiusura'].filter(vis);
   if(ver.length) st.push({t:'Verifica', s:'Controlla i numeri prima di chiudere', els:ver});
   st.push({t:'Risultato e salvataggio', s:'Se serve, aggiungi una nota', els:['verd','cNota','cActs','cShare','cVersioni']});
@@ -3532,6 +3758,7 @@ function openConfirm(){
   var h='';
   if(calc.full){
     h+='<div class="row"><span class="k">'+(conBar?'Contante nelle due casse':'Contante in cassa')+'</span><span class="v">'+eur(calc.contato)+'</span></div>';
+    if(calc.ris) h+='<div class="row"><span class="k">Dalla riserva (già nell\'atteso)</span><span class="v">+ '+eur(calc.ris)+'</span></div>';
     h+='<div class="row"><span class="k">Contante atteso</span><span class="v">'+eur(calc.atteso)+'</span></div>';
     var ok=Math.abs(calc.diff)<0.005;
     h+='<div class="row"><span class="k">Esito</span><span class="v '+(ok?'ok':'bad')+'">'+(ok?'✓ Quadra':sgn(calc.diff))+'</span></div>';
@@ -4027,7 +4254,18 @@ $('gMail').onkeydown=function(e){ if(e.key==='Enter') $('gPass').focus(); };
 /* ===================== guida ===================== */
 /* Guida a voci: si tocca quello che serve e si leggono pochi passi. */
 var gKey=null;
+function guidaCapo(){
+  return [
+    {g:'Come funziona',k:'c1',t:'Cosa vedo qui?',p:['La riga in alto dice com\'è andata la chiusura di oggi','Ultimi check: tocca un giorno per aprirlo','‹ Archivio ti riporta alla prima pagina','Tu guardi soltanto: non puoi rompere o cambiare niente'],n:''},
+    {k:'c2',t:'Come si legge una chiusura',p:['Corrispettivi: quanto ha battuto la cassa','POS e Satispay: pagato con carta o telefono','Contato: soldi trovati nel cassetto','Atteso: soldi che ci dovevano essere','Se sono uguali la cassa quadra'],n:'Pranzo si chiude dalle 17:30, la sera a fine servizio'},
+    {k:'c3',t:'Se mancano dei soldi',p:['Apri la chiusura e leggi la nota','Guarda chi l\'ha salvata e a che ora','Confronto con Passepartout: dice se un pagamento è stato battuto nel modo sbagliato'],n:'Pochi euro di solito sono un resto sbagliato'},
+    {k:'c4',t:'Uscite, acconti, riserva',p:['Uscite: spese pagate con i soldi del cassetto','Acconti: anticipi al personale dati a parte, non entrano nei conti','Dalla riserva: soldi aggiunti al cassetto durante il servizio'],n:''},
+    {g:'Utile',k:'c5',t:'Dashboard',p:['In alto l\'incasso del mese o dell\'anno','Tocca un giorno nel grafico per i dettagli','In fondo: il file Excel per il commercialista'],n:''},
+    {k:'c6',t:'Le notifiche',p:['Arrivano quando salvano il pranzo e la sera','Si accendono con Attiva notifiche','Prova ne manda una subito'],n:'Non arrivano? Controlla le notifiche di Quadra nelle impostazioni del telefono'}
+  ];
+}
 function guidaVoci(){
+  if(isCapo) return guidaCapo();
   var capo=!isStaff, bar=barInUso;
   var blocco=['Conta i soldi nel cassetto','Premi Verifica','Non torna? Scrivi una nota','Premi Salva e sblocca'];
   var pranzo=['Conta i soldi: scrivi solo quanti pezzi'], sera=['Conta i soldi nel cassetto'];
@@ -4049,7 +4287,8 @@ function guidaVoci(){
   v.push({k:'m2',w:'17:45',t:'Ricontrolla il cassetto',p:blocco,n:'Parte solo dopo la chiusura del pranzo'});
   v.push({k:'s',w:'Sera',t:'Chiudi la giornata',p:sera,n:capo?'POS e Satispay dopo mezzanotte sono di stasera':''});
   v.push({g:'Quando serve',k:'t',t:'Mancia col POS',p:['Premi ＋ Mancia POS','Scrivi solo l\'importo'],n:capo?'Se la dai in contanti dal cassetto, segna anche l\'uscita':'Resta nello storico mance'});
-  if(capo) v.push({k:'u',t:'Spesa o acconto',p:['Spesa: ＋ Uscita e scrivi per cosa','Anticipo: ＋ Acconto e scegli il nome'],n:'Segnale tutte, anche di pochi euro'});
+  if(capo) v.push({k:'u',t:'Spesa o acconto',p:['Spesa: ＋ Uscita e scrivi per cosa','Anticipo: Apri acconti, col PIN. Non tocca la cassa'],n:'Segnale tutte, anche di pochi euro'});
+  v.push({k:'r',t:'Soldi dalla riserva',p:['Premi ＋ Riserva in alto','Scrivi quanto metti nel cassetto','Serve il PIN del titolare'],n:'Quadra li conta nel contante atteso'});
   v.push({g:'Qualcosa non va?',k:'x',t:'Non mi fa salvare',p:salva,n:''});
   if(capo) v.push({k:'y',t:'I conti non tornano',p:['Riconta i soldi','Hai segnato tutte le spese?','Mance date dal cassetto segnate come uscita?','Controlla gli orari dopo mezzanotte'],n:'Ancora niente? Scrivilo nella nota'});
   v.push({k:'z',t:'Ho sbagliato',p:['Premi Sblocca: serve il PIN del titolare','Correggi','Premi Salva check'],n:'Resta registrata anche la versione di prima'});
@@ -4070,7 +4309,7 @@ function gRender(){
     voce.p.forEach(function(passo,i){ h+='<div class="gpasso"><b>'+(i+1)+'</b><span>'+passo+'</span></div>'; });
     if(voce.n) h+='<div class="tip">'+voce.n+'</div>';
   }
-  $('gTitle').textContent=voce?voce.t:'Cosa devi fare?';
+  $('gTitle').textContent=voce?voce.t:(isCapo?'Cosa vuoi sapere?':'Cosa devi fare?');
   $('gPiede').classList.toggle('hide',!voce);
   $('gBody').innerHTML=h;
   $('gBody').scrollTop=0;
@@ -4252,11 +4491,11 @@ function renderManca(){
   var t=[], b=$('mancaWarn');
   if(fbAuth.currentUser && !isStaff && getDevice()==='none'){
     var oggi=today(), ieri=shift(oggi,-1), m=mancanti(oggi,minutiDi(adessoMs()));
-    if(m.length) t.push('Oggi non risultano: '+m.join(', ')+'.');
+    if(m.length) t.push((isCapo?'Oggi non sono stati fatti: ':'Oggi non risultano: ')+m.join(', ')+'.');
     /* ieri solo se si è lavorato: nel giorno di chiusura non manca niente */
     if(hist.some(function(h){ return h.d===ieri; })){
       m=mancanti(ieri,24*60);
-      if(m.length) t.push('Ieri non risultano: '+m.join(', ')+'.');
+      if(m.length) t.push((isCapo?'Ieri non sono stati fatti: ':'Ieri non risultano: ')+m.join(', ')+'.');
     }
   }
   b.textContent=t.join(' '); b.classList.toggle('hide',!t.length);
@@ -4285,6 +4524,16 @@ async function checkApertura(){
    10:30 = fondo lasciato ieri sera; 17:45 = chiusura del pranzo,
    in mancanza il conteggio delle 10:30, in mancanza il fondo di ieri */
 async function readRif(kind,c,d){
+  var f=await readRifBase(kind,c,d);
+  if(!f.v) return f;
+  var x=(await risLeggi(d)).filter(function(y){
+    return !y['void'] && y.cassa===c && (f.v.src==='fondo' || y.ts>(f.v.ts||0));   /* solo dopo quel conteggio */
+  });
+  var add=risSomma(x);
+  if(add){ var o={}; for(var k in f.v) o[k]=f.v[k]; o.total=r2(o.total+add); o.ris=add; f={ok:f.ok, v:o}; }
+  return f;
+}
+async function readRifBase(kind,c,d){
   if(kind==='apertura'){
     var f=await readFondo(c);
     if(f.v) f.v.src='fondo';
@@ -4390,6 +4639,7 @@ function aprCompute(){
     res.ref=aprRef.total; res.refDate=aprRef.date; res.refSrc=aprRef.src||'fondo';
     res.refTs=aprRef.ts||null; res.refBy=aprRef.by||null;
     res.diff=r2(tot-aprRef.total);
+    res.ris=aprRef.ris||0;
     ALL.forEach(function(v){
       var a=(aprRef.qty&&aprRef.qty[v])||0, b=aprQty[v]||0;
       if(a!==b) res.rows.push({v:v,att:a,cont:b});
@@ -4414,7 +4664,8 @@ function rifRow(kind,r){
     lab='Lasciato la sera prima';
     sub=(r.refDate?'fondo del '+fmtD(r.refDate):'')+(kind==='pomeriggio'?' · oggi mancano pranzo e conteggio delle 10:30':'');
   }
-  return '<div class="row"><span class="k">'+lab+(sub?'<small>'+sub+'</small>':'')+'</span><span class="v">'+eur(r.ref)+'</span></div>';
+  return '<div class="row"><span class="k">'+lab+(sub?'<small>'+sub+'</small>':'')+'</span><span class="v">'+eur(r2(r.ref-(r.ris||0)))+'</span></div>'+
+    (r.ris?'<div class="row"><span class="k">Aggiunti dalla riserva</span><span class="v">+ '+eur(r.ris)+'</span></div>':'');
 }
 function aprDiffTable(rows,src){
   if(!rows.length) return '';
@@ -4510,7 +4761,7 @@ async function aprSave(skipped){
     var r=aprCompute();
     var nota=$('aprNota').value.trim();
     if(r.needNote && !nota) return;
-    p={qty:aprQty, contato:r.tot, ref:r.ref, refDate:r.refDate, refSrc:r.refSrc, refTs:r.refTs, refBy:r.refBy, diff:r.diff,
+    p={qty:aprQty, contato:r.tot, ref:r.ref, refDate:r.refDate, refSrc:r.refSrc, refTs:r.refTs, refBy:r.refBy, diff:r.diff, ris:r.ris||0,
        rows:r.rows, big:r.big, nota:nota, by:me, ts:adessoMs()};
     entry={c:c,d:d,t:kind,diff:r.diff,contato:r.tot,by:me};
     if(ricontato(r.tot)){ p.primo=aprPrimo; entry.ric=true; }
@@ -4546,7 +4797,7 @@ async function openAprDet(h){
     b+='<div class="row"><span class="k">Contato da</span><span class="v">'+(who||'—')+' · '+when+'</span></div>';
     if(e.ref!==null && e.ref!==undefined){
       var ok=Math.abs(e.diff)<0.005;
-      b+=rifRow(h.t,{ref:e.ref,refDate:e.refDate,refSrc:e.refSrc||'fondo',refTs:e.refTs,refBy:e.refBy});
+      b+=rifRow(h.t,{ris:e.ris,ref:e.ref,refDate:e.refDate,refSrc:e.refSrc||'fondo',refTs:e.refTs,refBy:e.refBy});
       b+='<div class="row"><span class="k">Contato</span><span class="v">'+eur(e.contato)+'</span></div>';
       b+='<div class="row"><span class="k">Esito</span><span class="v '+(ok?'ok':'bad')+'">'+(ok?'✓ Quadra':sgn(e.diff))+'</span></div>';
     } else {
@@ -4958,12 +5209,12 @@ function costruisciScheda(giorno,sera,pranzo,mance){
   var e=sera||{}, c=aContato(e), fondo=aPiu(e.fondoP,e.fondoB), u=aN(e.uTot);
   var mTot=mance.length ? manceSum(mance) : (sera ? aN(sera.mance) : (pranzo ? aN(pranzo.mance) : null));
   var voci=function(acc){ return aVoci(pranzo,'pranzo',acc).concat(aVoci(sera,'sera',acc)); };
-  var s=aSoldi(e);
-  return {
+  var s=aSoldi(e), agg=aN(e.ris);
+  var scheda={
     giorno:giorno, schema:1,
     stato: !sera ? 'incompleta' : (sera.riaperto ? 'sbloccata' : 'completa'),
     corrispettivi:s.corrispettivi, pos:s.pos, satispay:s.satispay, altri:s.altri, satispayDentroAltri:s.satispayDentroAltri,
-    contantiIncassati: (c!==null && fondo!==null && u!==null) ? r2(c-fondo+u) : null,
+    contantiIncassati: (c!==null && fondo!==null && u!==null) ? r2(c-fondo+u-(agg||0)) : null,
     uscite:voci(false), acconti:voci(true), usciteTotale:u, mance:mTot,
     fondoIniziale:fondo, prelevato:aPiu(e.takeTot,e.takeTotB), fondoLasciato:aPiu(e.keepTot,e.keepTotB),
     atteso:aN(e.atteso), contato:c, differenza:aN(e.diff),
@@ -4973,6 +5224,8 @@ function costruisciScheda(giorno,sera,pranzo,mance){
              nota:pranzo.nota||'', chi:pranzo.by||null, ora:pranzo.ts||null, letture:aLetture(pranzo) }) : null,
     correzioni: aPrima(pranzo,'pranzo').concat(aPrima(sera,'sera'))
   };
+  if(agg) scheda.riserva=agg;        /* solo quando c'è: le schede vecchie non cambiano */
+  return scheda;
 }
 /* legge solo dal server: con i dati parziali della memoria locale si scriverebbero schede sbagliate */
 async function aLeggi(q){
@@ -5060,6 +5313,7 @@ function aDettaglio(x){
   h+=aRiga('Contanti incassati',aE(x.contantiIncassati));
   h+=aRiga('Uscite',(x.uscite||[]).length ? x.uscite.map(function(u){ return esc(u.motivo||'senza causale')+' '+eur(u.importo); }).join('<br>') : '—');
   h+=aRiga('Acconti',(x.acconti||[]).length ? x.acconti.map(function(u){ return esc(u.nome||'senza nome')+' '+eur(u.importo); }).join('<br>') : '—');
+  if(x.riserva) h+=aRiga('Aggiunto dalla riserva',aE(x.riserva));
   h+=aRiga('Mance (già dentro)',aE(x.mance))+aRiga('Fondo iniziale',aE(x.fondoIniziale))+aRiga('Prelevato',aE(x.prelevato))+
      aRiga('Fondo lasciato',aE(x.fondoLasciato))+aRiga('Atteso',aE(x.atteso))+aRiga('Contato',aE(x.contato))+
      aRiga('Differenza',x.differenza===null?'—':sgn(x.differenza))+
@@ -5214,6 +5468,7 @@ function dbDettaglio(d){
   var voci=function(a,n){ return a&&a.length ? a.map(function(u){ return esc(u[n]||'—')+' '+eur(u.importo); }).join('<br>') : '—'; };
   if(c) h+=dbRiga('Contanti incassati',aE(x.contantiIncassati));
   h+=dbRiga('Uscite',voci(x.uscite,'motivo'))+dbRiga('Acconti',voci(x.acconti,'nome'))+dbRiga('Mance (già dentro)',aE(x.mance));
+  if(x.riserva) h+=dbRiga('Aggiunto dalla riserva',aE(x.riserva));
   if(c) h+=dbRiga('Fondo iniziale',aE(x.fondoIniziale))+dbRiga('Prelevato',aE(x.prelevato))+dbRiga('Fondo lasciato',aE(x.fondoLasciato))+
            dbRiga('Atteso',aE(x.atteso))+dbRiga('Contato',aE(x.contato));
   var sd=function(v){ return v===null||v===undefined?'—':(Math.abs(v)<0.005?'✓':sgn(v)); };
@@ -5508,7 +5763,7 @@ onAuthStateChanged(fbAuth, async function(user){
     stopLive();
     torna=null; $('backArc').classList.add('hide');
     booted=false;
-    hideApr(); stopMance();
+    hideApr(); stopMance(); stopRis(); closeAcc(); closeRis(); ris=[];
     return;
   }
   $('gate').style.display='none';
