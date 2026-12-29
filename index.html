@@ -683,7 +683,7 @@ body.capo #adBody .glab,body.capo #adBody .aprdiff{display:none;}
 .cnota{border-top:1px solid var(--rule);padding:9px 0 2px;font-size:.95rem;}
 .cnota small{display:block;font-weight:700;font-size:.76rem;color:var(--soft);}
 .chint{background:var(--amber-bg);border-radius:10px;padding:10px 12px;margin-top:8px;font-size:.88rem;font-weight:700;color:var(--nota);}
-body.capo #vsVista,body.capo #vsDev,body.capo #vsPin,body.capo #vsDati,body.capo .conpin{display:none !important;}
+body.capo #vsVista,body.capo #vsDev,body.capo #vsPin,body.capo #vsDati,body.capo .conpin,body.proprietario.consulta .conpin{display:none !important;}
 body.capo #helpBtn{width:auto;padding:0 14px;border-radius:999px;border:2px solid var(--ink);color:var(--ink);font-weight:800;}
 
 .hide{display:none !important;}
@@ -852,7 +852,7 @@ body.consulta .who{font-size:0;}
         <div class="vsd" id="wipeMsg">Elimina check, storico e fondo lasciato. Non si possono recuperare. Serve il PIN. L'archivio resta.</div>
         <div class="vsl" style="margin-top:18px">Archivio</div>
         <div class="pinbtns"><button id="arkBtn">Controlla le schede</button></div>
-        <div class="vsd" id="arkMsg">Una scheda per giornata, scritta da sola. Serve il PIN.</div>
+        <div class="vsd" id="arkMsg">Una scheda per giornata, scritta da sola.<span class="conpin"> Serve il PIN.</span></div>
       </div>
     </div>
   </div>
@@ -1401,7 +1401,7 @@ body.consulta .who{font-size:0;}
 </div>
 
 <div class="foot">
-  <div id="appVer" style="font-weight:800">Quadra — versione v3.3</div>
+  <div id="appVer" style="font-weight:800">Quadra — versione v3.4</div>
 </div>
 </div>
 
@@ -4072,8 +4072,13 @@ if(window.quadraHost && window.quadraHost.onPin) window.quadraHost.onPin(async f
 
 /* chiede il PIN se impostato: ogni volta, senza tenere niente sbloccato */
 /* per: quale permesso a tempo chiedere al database (riserva, correggi, salto, impostazioni, mancia) */
+/* sul telefono del proprietario il PIN resta solo dove non si torna indietro.
+   Se quell'accesso si usa su una cassa, il PIN si chiede come a tutti. */
+var PIN_SEMPRE=['Cancella tutti i dati','Ripristina','PIN di adesso'];
+function senzaPin(title){ return isProprietario && getDevice()==='none' && PIN_SEMPRE.indexOf(title)<0; }
 async function requirePin(title,sub,per,documento){
   if(isCapo) return true;          /* il suo accesso basta: non può cambiare niente */
+  if(senzaPin(title)) return true;
   await loadPin();
   if(!pinData && !pinErr) return true;
   var err='';
@@ -4167,7 +4172,7 @@ function renderPinSet(){
   $('pinSposta').textContent=fuori?'Cambia PIN':'Metti il PIN al sicuro';
   if(fuori || isProprietario){
     $('vsPin').classList.toggle('hide', isStaff); $('vsDati').classList.toggle('hide', isStaff); disarmaWipe();
-    $('pinState').textContent=fuori ? (isProprietario ? 'Attivo e al sicuro: lo controlla il server.' : 'Attivo. Si cambia solo dal telefono del titolare.')
+    $('pinState').textContent=fuori ? (isProprietario ? 'Attivo e al sicuro: lo controlla il server. Su questo telefono non ti viene chiesto, tranne per ripristinare o cancellare tutto.' : 'Attivo. Si cambia solo dal telefono del titolare.')
       : 'Oggi il PIN si può ricavare dal PC di cassa. Scegline uno nuovo: lo controllerà il server.';
     ['pinSet','pinChg','pinDel'].forEach(function(i){ $(i).classList.add('hide'); });
     if(fuori && isProprietario) pinSpegniVecchio();
