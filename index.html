@@ -570,6 +570,8 @@ body.dbaperta{overflow:hidden;}
 .dbleg .pr,.dbbar .pr{background:var(--oro);}
 .dbleg .se,.dbbar .se{background:var(--wine);}
 .dbleg .in,.dbbar .in{border:2px dashed var(--amber);}
+.dbleg .pp,.dbbar .pp{background:var(--faint);}
+#ppRiep .row small{display:block;font-size:.72rem;color:var(--faint);font-weight:500;}
 .dbbar{display:flex;align-items:flex-end;gap:2px;height:170px;}
 #dbBody .dbbar button{flex:1 1 0;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;gap:1px;padding:0;border:none;background:none;border-radius:3px;}
 #dbBody .dbbar button.sel{background:var(--tinta);}
@@ -846,6 +848,14 @@ body.consulta .who{font-size:0;}
         <div class="pinbtns"><button id="chiusoBtn"></button></div>
         <div class="vsd" id="chiusoMsg"></div>
       </div>
+      <div id="vsPP" class="hide">
+        <div class="vsl" style="margin-top:18px">Storico di Passepartout</div>
+        <div class="pinbtns"><button id="ppCarica">Carica storico</button><button id="ppTogli" class="hide">Togli lo storico</button></div>
+        <div id="ppRiep"></div>
+        <div class="pinbtns hide" id="ppConf"><button id="ppOk">Conferma</button><button id="ppNo">Annulla</button></div>
+        <div class="vsd" id="ppMsg"></div>
+        <div class="vsd">Incassi dei giorni prima di Quadra: si vedono solo nella Dashboard e non toccano la cassa.</div>
+      </div>
       <div id="vsDati">
         <div class="vsl" style="margin-top:18px">Dati salvati</div>
         <div class="pinbtns"><button id="wipe" style="color:var(--red)">Cancella tutti i dati</button></div>
@@ -934,6 +944,7 @@ body.consulta .who{font-size:0;}
     </div>
   </div>
 </div>
+<input type="file" id="ppFile" class="hide" accept=".json,application/json" aria-label="File dello storico">
 <input type="file" id="ripFile" class="hide" aria-label="File della copia">
 
 <div id="persone" class="hide">
@@ -1401,7 +1412,7 @@ body.consulta .who{font-size:0;}
 </div>
 
 <div class="foot">
-  <div id="appVer" style="font-weight:800">Quadra — versione v3.5</div>
+  <div id="appVer" style="font-weight:800">Quadra — versione v3.6</div>
 </div>
 </div>
 
@@ -4168,6 +4179,7 @@ function renderPinSet(){
   var fuori=!!(pinData && pinData.fuori);
   $('pinSposta').classList.toggle('hide', !isProprietario);
   $('vsOp').classList.toggle('hide', !(isProprietario && fuori));
+  ppImposta();
   $('perProva').classList.toggle('hide', !(isProprietario && fuori));
   $('pinSposta').textContent=fuori?'Cambia PIN':'Metti il PIN al sicuro';
   if(fuori || isProprietario){
@@ -6118,7 +6130,7 @@ $('arkBody').onclick=function(ev){
    entra nell'incasso il solo pranzo. Un giorno senza chiusure non vale zero: è mancante. */
 var MESI=['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
 var SETT=['dom','lun','mar','mer','gio','ven','sab'];
-var db={schede:{}, vista:'mese', ym:'', giorno:null, tutte:false, cache:false, copia:null, fermoT:null};
+var db={schede:{}, pp:{}, vista:'mese', ym:'', giorno:null, tutte:false, cache:false, copia:null, fermoT:null};
 function dbN(v){ return v===null || v===undefined ? 0 : v; }
 function dbGrandi(v,dec){ return (v<-0.004?'−':'')+Math.abs(v).toLocaleString('it-IT',{minimumFractionDigits:dec||0,maximumFractionDigits:dec||0,useGrouping:'always'}); }
 function dbTondo(v){ return '€ '+dbGrandi(Math.round(v)); }
@@ -6132,13 +6144,34 @@ function dbIncasso(x){ return dbCompleta(x) ? dbN(x.corrispettivi) : dbN(x.pranz
 function dbPranzo(x){ return dbN(x.pranzo&&x.pranzo.corrispettivi); }
 function dbSomma(a,f){ var t=0; a.forEach(function(x){ t+=f(x)||0; }); return r2(t); }
 function dbPrimo(){ return Object.keys(db.schede).sort()[0]||null; }
+/* giorni presi da Passepartout, prima di Quadra: solo dove Quadra non ha niente.
+   Un giorno a zero vuol dire locale chiuso: conta come «c'è», non come incasso. */
+function ppScheda(d){
+  var r=db.pp[d]; if(!r || !(r.i>0)) return null;
+  return {giorno:d, stato:'passepartout', pp:r, corrispettivi:r.i, pos:null, satispay:null, altri:null, contantiIncassati:null, differenza:null, mance:null, pranzo:null};
+}
+function dbScheda(d){ return db.schede[d] || ppScheda(d); }
+function dbGiorni(){ var o={}; Object.keys(db.schede).concat(Object.keys(db.pp)).forEach(function(d){ o[d]=1; }); return Object.keys(o).sort(); }
+/* si può confrontare solo un periodo dove non manca niente */
+function dbIntero(prima,fino){
+  var q=dbPrimo()||'9999-99-99', lungo=prima.length===4;
+  for(var d=prima+(lungo?'-01-01':'-01'); d.indexOf(prima)===0 && d<q && (!fino || d.slice(lungo?5:8)<=fino); d=shift(d,1)) if(!db.pp[d]) return false;
+  return true;
+}
 /* le schede del periodo (mese «2026-12» o anno «2026»), in ordine di data */
-function dbDel(periodo){ return Object.keys(db.schede).filter(function(d){ return d.indexOf(periodo)===0; }).sort().map(function(d){ return db.schede[d]; }); }
+function dbDel(periodo){ return dbGiorni().filter(function(d){ return d.indexOf(periodo)===0; }).map(dbScheda).filter(Boolean); }
 /* giorni passati senza nessuna chiusura, dalla prima scheda in poi */
 function dbMancanti(periodo){
   var primo=dbPrimo(), oggi=servizioDate(), out=[]; if(!primo) return out;
-  for(var d=primo; d<oggi; d=shift(d,1)) if(d.indexOf(periodo)===0 && !db.schede[d]) out.push(d);
+  for(var d=primo; d<oggi; d=shift(d,1)) if(d.indexOf(periodo)===0 && !db.schede[d] && !db.pp[d]) out.push(d);
   return out;
+}
+/* nei mesi caricati da Passepartout: i giorni che mancano */
+function dbPPMancanti(periodo){
+  var q=dbPrimo()||servizioDate(), mesi={}, out=[];
+  Object.keys(db.pp).forEach(function(d){ if(d.indexOf(periodo)===0) mesi[d.slice(0,7)]=1; });
+  Object.keys(mesi).forEach(function(m){ for(var d=m+'-01'; d.indexOf(m)===0 && d<q; d=shift(d,1)) if(!db.pp[d] && !db.schede[d]) out.push(d); });
+  return out.sort();
 }
 
 function dbCalcola(){
@@ -6148,20 +6181,24 @@ function dbCalcola(){
     incasso:dbSomma(giorni,dbIncasso),
     media:piene.length ? r2(dbSomma(piene,dbIncasso)/piene.length) : null,
     ammanchi:dbSomma(piene,function(x){ return Math.min(0,dbN(x.differenza)); }),
-    incomplete:giorni.length-piene.length, mancanti:dbMancanti(per) };
+    incomplete:giorni.length-piene.length, mancanti:dbMancanti(per),
+    pp:giorni.filter(function(x){ return !!x.pp; }), ppMancanti:dbPPMancanti(per) };
+  R.soloPP=R.pp.length>0 && R.pp.length===giorni.length;
   /* confronto con il periodo prima, agli stessi giorni */
-  var prima=anno ? String(+per-1) : dbAltroMese(db.ym,-1);
   var inCorso=servizioDate().indexOf(per)===0;
-  var ultimo=giorni.length ? giorni[giorni.length-1].giorno : '';
-  var prec=dbDel(prima).filter(function(x){ return !inCorso || x.giorno.slice(anno?5:8)<=ultimo.slice(anno?5:8); });
-  var primo=dbPrimo()||'';
-  var intero=primo && primo<=prima+(anno?'-01-01':'-01');
-  var nome=anno ? 'il '+prima : MESI[+prima.slice(5,7)-1];
-  if(!prec.length || !intero || !giorni.length){ R.confronto={t:'Niente confronto: '+(anno?'il '+prima:nome)+' non è tutto in archivio.', s:0}; }
-  else {
+  var ultimo=giorni.length ? giorni[giorni.length-1].giorno.slice(anno?5:8) : '';
+  function confronta(prima,nome){
+    var prec=dbDel(prima).filter(function(x){ return !inCorso || x.giorno.slice(anno?5:8)<=ultimo; });
+    if(!prec.length || !giorni.length || !dbIntero(prima,inCorso?ultimo:'')) return null;
     var v=dbSomma(prec,dbIncasso), pc=v ? (R.incasso-v)/v*100 : 0;
-    R.confronto={ t:(pc>=0?'▲ +':'▼ −')+Math.abs(pc).toLocaleString('it-IT',{maximumFractionDigits:1})+'% su '+nome+(inCorso?', stessi giorni':''), s:pc>=0?1:-1 };
+    return { t:(pc>=0?'▲ +':'▼ −')+Math.abs(pc).toLocaleString('it-IT',{maximumFractionDigits:1})+'% su '+nome+(inCorso?', stessi giorni':''), s:pc>=0?1:-1 };
   }
+  var prima=anno ? String(+per-1) : dbAltroMese(db.ym,-1);
+  var nome=anno ? 'il '+prima : MESI[+prima.slice(5,7)-1];
+  R.confronto=confronta(prima,nome) || {t:'Niente confronto: '+nome+' non è tutto in archivio.', s:0};
+  /* lo stesso mese dell'anno prima, quando c'è */
+  var p12=dbAltroMese(db.ym,-12);
+  R.annoPrima=anno ? null : confronta(p12,MESI[+p12.slice(5,7)-1]+' '+p12.slice(0,4));
   /* differenze, anche quelle piccole */
   R.diff=[];
   giorni.forEach(function(x){
@@ -6184,6 +6221,8 @@ function dbCalcola(){
   var pag=piene.filter(function(x){ return x.contantiIncassati!==null && x.pos!==null; });
   R.pagamenti=[['Contanti','contantiIncassati','var(--green)'],['POS','pos','var(--ink)'],['Satispay','satispay','var(--red)'],['Altri','altri','var(--amber)']]
     .map(function(c){ return {k:c[0], v:dbSomma(pag,function(x){ return dbN(x[c[1]]); }), c:c[2]}; });
+  if(R.soloPP) R.pagamenti=[['Contanti',function(x){ return x.pp.i-x.pp.f; },'var(--green)'],['POS, Satispay e altri',function(x){ return x.pp.f; },'var(--ink)']]
+    .map(function(c){ return {k:c[0], v:dbSomma(R.pp,c[1]), c:c[2]}; });
   R.settimana=[1,2,3,4,5,6,0].map(function(w){
     var a=piene.filter(function(x){ return dbDow(x.giorno)===w; });
     return {k:SETT[w], n:a.length, v:a.length ? dbSomma(a,dbIncasso)/a.length : null};
@@ -6205,8 +6244,15 @@ function dbCalcola(){
 function dbData(d){ return SETT[dbDow(d)]+' '+(+d.slice(8))+'/'+(+d.slice(5,7)); }
 function dbRiga(k,v,cls){ return '<div class="dbr"><span>'+k+'</span><span class="dbm'+(cls?' '+cls:'')+'">'+v+'</span></div>'; }
 function dbDettaglio(d){
-  var x=db.schede[d];
-  var testa='<div class="dbdh"><strong>'+dbMaiusc(fmtD(d))+(x&&!dbCompleta(x)?' · incompleta':'')+'</strong><button type="button" data-a="chiudi">Chiudi</button></div>';
+  var x=dbScheda(d);
+  var testa='<div class="dbdh"><strong>'+dbMaiusc(fmtD(d))+(x&&!dbCompleta(x)?' · incompleta':'')+(x&&x.pp?' · solo Passepartout':'')+'</strong><button type="button" data-a="chiudi">Chiudi</button></div>';
+  if(!x && db.pp[d]) return testa+'<div class="dbs">Nessun incasso su Passepartout: locale chiuso.</div>';
+  if(x && x.pp){
+    var r=x.pp, se=function(k,v){ return v===undefined ? '' : dbRiga(k,eur(v)); };
+    return testa+'<div class="dbs">Quadra quel giorno non c\'era: niente conteggio della cassa né differenze.</div>'+
+      dbRiga('Totale incassato',eur(r.i))+dbRiga('Contanti',eur(r2(r.i-r.f)))+dbRiga('POS, Satispay e altri',eur(r.f))+
+      (r.c===undefined?'':dbRiga('Coperti',dbGrandi(r.c)))+se('Scontrini',r.s)+se('Fatture',r.ft)+se('Proforma',r.p)+se('Sconti',r.sc);
+  }
   if(!x) return testa+'<div class="dbs">Nessuna chiusura salvata per questo giorno.</div>';
   var p=x.pranzo, c=dbCompleta(x);
   var chi=[];
@@ -6258,7 +6304,7 @@ function dbCopiaTesto(){
   return g>=7 ? 'Ultima copia '+g+' giorni fa: scaricane una.' : '';
 }
 function dbDisegna(){
-  var R=dbCalcola(), primo=dbPrimo(), oggi=servizioDate(), h='';
+  var R=dbCalcola(), primo=dbGiorni()[0]||null, oggi=servizioDate(), h='';
   var per=R.anno?db.ym.slice(0,4):dbNomeMese(db.ym);
   h+='<div class="dbtop"><h2>Dashboard</h2><div class="dbseg"><button type="button" data-a="mese" class="'+(R.anno?'':'on')+'">Mese</button>'+
      '<button type="button" data-a="anno" class="'+(R.anno?'on':'')+'">Anno</button></div><button type="button" class="dbx" data-a="esci" aria-label="Chiudi">×</button></div>';
@@ -6272,10 +6318,13 @@ function dbDisegna(){
 
   h+='<div class="dbc"><div class="dbs">Incasso '+(R.anno?'dell\'anno':'del mese')+'</div><div class="dbbig" id="dbInc">'+dbTondo(R.incasso)+'</div>'+
      '<div class="dbconf '+(R.confronto.s>0?'su':R.confronto.s<0?'giu':'')+'">'+R.confronto.t+'</div>'+
+     (R.annoPrima?'<div class="dbconf '+(R.annoPrima.s>0?'su':'giu')+'" id="dbAnnoPrima">'+R.annoPrima.t+'</div>':'')+
      '<div class="dbk"><div><span>Media al giorno</span><b id="dbMed">'+(R.media===null?'—':dbTondo(R.media))+'</b></div>'+
-     '<div><span>Ammanchi</span><b class="dbrosso" id="dbAmm">'+(R.ammanchi<0?'−':'')+dbGrandi(Math.abs(R.ammanchi),2)+' €</b></div>'+
-     '<div><span>Incomplete</span><b class="dbambra" id="dbIncom">'+R.incomplete+'</b></div></div>'+
-     (R.mancanti.length?'<div class="dbs">'+R.mancanti.length+(R.mancanti.length===1?' giorno senza nessuna chiusura.':' giorni senza nessuna chiusura.')+'</div>':'')+'</div>';
+     '<div><span>Ammanchi</span><b class="'+(R.soloPP?'':'dbrosso')+'" id="dbAmm">'+(R.soloPP?'—':(R.ammanchi<0?'−':'')+dbGrandi(Math.abs(R.ammanchi),2)+' €')+'</b></div>'+
+     '<div><span>Incomplete</span><b class="dbambra" id="dbIncom">'+(R.soloPP?'—':R.incomplete)+'</b></div></div>'+
+     (R.mancanti.length?'<div class="dbs">'+R.mancanti.length+(R.mancanti.length===1?' giorno senza nessuna chiusura.':' giorni senza nessuna chiusura.')+'</div>':'')+
+     (R.pp.length?'<div class="dbs" id="dbPP">'+R.pp.length+(R.pp.length===1?' giorno preso':' giorni presi')+' da Passepartout, senza conteggio della cassa.</div>':'')+
+     (R.ppMancanti.length?'<div class="dbs">Da Passepartout '+(R.ppMancanti.length===1?'manca 1 giorno: ':'mancano '+R.ppMancanti.length+' giorni: ')+R.ppMancanti.slice(0,6).map(dbData).join(', ')+(R.ppMancanti.length>6?'…':'')+'</div>':'')+'</div>';
 
   /* barre: un giorno per colonna, o un mese per colonna */
   var col=[];
@@ -6283,22 +6332,23 @@ function dbDisegna(){
     for(var m=1;m<=12;m++){
       var ym=db.ym.slice(0,4)+'-'+('0'+m).slice(-2), a=dbDel(ym);
       var pr=dbSomma(a,dbPranzo), tot=dbSomma(a,dbIncasso);
-      col.push({a:'m:'+ym, p:pr, s:Math.max(0,r2(tot-pr)), t:dbMaiusc(MESI[m-1])+': '+dbTondo(tot)});
+      var tp=dbSomma(a,function(x){ return x.pp?x.pp.i:0; });
+      col.push({a:'m:'+ym, p:pr, k:tp, s:Math.max(0,r2(tot-pr-tp)), t:dbMaiusc(MESI[m-1])+': '+dbTondo(tot)});
     }
   } else {
     var n=dbGiorniDi(db.ym); if(oggi.slice(0,7)===db.ym) n=+oggi.slice(8);
     for(var g=1;g<=n;g++){
-      var d=db.ym+'-'+('0'+g).slice(-2), x=db.schede[d];
-      col.push({a:'g:'+d, p:x?dbPranzo(x):0, s:x&&dbCompleta(x)?Math.max(0,r2(dbIncasso(x)-dbPranzo(x))):0,
-                inc:x&&!dbCompleta(x), vuoto:!x, sel:db.giorno===d, t:dbData(d)+(x?': '+dbTondo(dbIncasso(x)):': nessuna chiusura')});
+      var d=db.ym+'-'+('0'+g).slice(-2), x=dbScheda(d);
+      col.push({a:'g:'+d, k:x&&x.pp?x.pp.i:0, p:x?dbPranzo(x):0, s:x&&!x.pp&&dbCompleta(x)?Math.max(0,r2(dbIncasso(x)-dbPranzo(x))):0,
+                inc:x&&!dbCompleta(x), vuoto:!x, sel:db.giorno===d, t:dbData(d)+(x?': '+dbTondo(dbIncasso(x)):(db.pp[d]?': chiuso':': nessuna chiusura'))});
     }
   }
-  var max=Math.max.apply(null,col.map(function(c){ return c.p+c.s; }).concat([1]));
+  var max=Math.max.apply(null,col.map(function(c){ return c.p+c.s+c.k; }).concat([1]));
   h+='<div class="dbc"><h3>'+(R.anno?'Incassi mese per mese':'Incassi giorno per giorno')+'</h3>'+
-     '<div class="dbleg"><span><i class="pr"></i>Pranzo</span><span><i class="se"></i>Sera</span><span><i class="in"></i>Incompleta</span></div><div class="dbbar">';
+     '<div class="dbleg"><span><i class="pr"></i>Pranzo</span><span><i class="se"></i>Sera</span><span><i class="in"></i>Incompleta</span>'+(R.pp.length?'<span><i class="pp"></i>Solo Passepartout</span>':'')+'</div><div class="dbbar">';
   col.forEach(function(c){
     h+='<button type="button" data-a="'+c.a+'" aria-label="'+c.t+'" title="'+c.t+'" class="'+(c.sel?'sel':'')+'">'+
-       (c.vuoto?'<span class="vu"></span>':'<span class="se" style="height:'+(c.s/max*160)+'px"></span><span class="'+(c.inc?'in':'pr')+'" style="height:'+(c.p/max*160)+'px"></span>')+'</button>';
+       (c.vuoto?'<span class="vu"></span>':(c.k?'<span class="pp" style="height:'+(c.k/max*160)+'px"></span>':'')+'<span class="se" style="height:'+(c.s/max*160)+'px"></span><span class="'+(c.inc?'in':'pr')+'" style="height:'+(c.p/max*160)+'px"></span>')+'</button>';
   });
   h+='</div><div class="dbasse"><span>'+(R.anno?'gen':'1')+'</span><span>'+(R.anno?'dic':col.length)+'</span></div>'+
      '<div class="dbs">'+(R.anno?'Tocca un mese per aprirlo.':'Tocca un giorno per la chiusura completa.')+'</div>'+
@@ -6325,7 +6375,7 @@ function dbDisegna(){
   h+='<div class="dbc"><h3>Come pagano</h3>'+R.pagamenti.map(function(a){
     var q=totp ? Math.max(0,a.v)/totp*100 : 0;
     return '<div class="dbriga"><div class="dbr"><strong>'+a.k+' · '+Math.round(q)+'%</strong><span class="dbm">'+dbTondo(a.v)+'</span></div><div class="dbfondo"><div style="width:'+q+'%;background:'+a.c+'"></div></div></div>';
-  }).join('')+'<div class="dbs">Solo giornate complete.</div></div>';
+  }).join('')+'<div class="dbs">'+(R.soloPP?'Come sono stati battuti su Passepartout.':'Solo giornate complete.'+(R.pp.length?' I giorni presi da Passepartout non sono contati qui.':''))+'</div></div>';
   /* 5. settimana */
   var smax=Math.max.apply(null,R.settimana.map(function(a){ return a.v||0; }).concat([1]));
   h+='<div class="dbc"><h3>Media per giorno della settimana</h3>'+R.settimana.map(function(a){
@@ -6392,8 +6442,9 @@ function dbRigheMese(ym){
   var oggi=servizioDate(), n=dbGiorniDi(ym), tot=[0,0,0,0,0,0,0,0];
   for(var g=1;g<=n;g++){
     var d=ym+'-'+('0'+g).slice(-2); if(d>oggi) break;
-    var x=db.schede[d], data=('0'+g).slice(-2)+'/'+ym.slice(5,7)+'/'+ym.slice(0,4);
-    if(!x){ righe.push([data,null,null,null,null,null,null,null,null, d===oggi?'da chiudere':'nessuna chiusura']); continue; }
+    var x=dbScheda(d), data=('0'+g).slice(-2)+'/'+ym.slice(5,7)+'/'+ym.slice(0,4);
+    if(!x){ righe.push([data,null,null,null,null,null,null,null,null, d===oggi?'da chiudere':db.pp[d]?'chiuso':'nessuna chiusura']); continue; }
+    if(x.pp){ tot[0]=r2(tot[0]+x.pp.i); tot[4]=r2(tot[4]+r2(x.pp.i-x.pp.f)); righe.push([data,x.pp.i,null,null,null,r2(x.pp.i-x.pp.f),null,null,null,'solo Passepartout: POS e altri '+eur(x.pp.f)]); continue; }
     var c=dbCompleta(x), e=c?x:(x.pranzo||{});
     var sum=function(a){ return dbSomma(a||[],function(u){ return u.importo; }); };
     var val=[e.corrispettivi,e.pos,e.satispay,e.altri,c?x.contantiIncassati:null,sum(x.uscite),sum(x.acconti),x.mance];
@@ -6455,7 +6506,7 @@ async function dbNotaCopia(){
 function dbFermo(){ clearTimeout(db.fermoT); db.fermoT=setTimeout(dbChiudi,300000); }   /* lasciata aperta, si richiude */
 function dbChiudi(){
   clearTimeout(db.fermoT);
-  $('dash').classList.add('hide'); $('dbBody').innerHTML=''; db.schede={}; db.giorno=null;
+  $('dash').classList.add('hide'); $('dbBody').innerHTML=''; db.schede={}; db.pp={}; db.giorno=null;
   document.body.classList.remove('dbaperta');
 }
 async function dbApri(){
@@ -6475,10 +6526,11 @@ async function dbApri(){
     if(!snap) throw new Error('senza rete');
     db.schede={}; snap.forEach(function(d){ db.schede[d.id]=d.data(); });
     db.cache=!!(snap.metadata && snap.metadata.fromCache);
+    db.pp=await ppLeggi();
     await dbLeggiCopia();
     if($('dash').classList.contains('hide')) return;
     /* a inizio mese, se non c'è ancora niente, si parte dall'ultimo con dei dati */
-    var tutti=Object.keys(db.schede).sort();
+    var tutti=dbGiorni();
     if(tutti.length && !dbDel(db.ym).length) db.ym=tutti[tutti.length-1].slice(0,7);
     dbDisegna();
   }catch(x){
@@ -6509,6 +6561,124 @@ $('dbBody').onclick=function(ev){
   if(vai && $('dbDet')) $('dbDet').scrollIntoView({behavior:'smooth',block:'nearest'});
 };
 
+/* ===================== storico di Passepartout =====================
+   Gli incassi dei giorni prima di Quadra, un documento per mese (pp_AAAA-MM).
+   Stanno a parte: non sono chiusure, non toccano fondo, conteggi e differenze.
+   Dove Quadra ha già una giornata non si scrive niente. Li carica solo il
+   proprietario dal suo telefono; la cassa non può né scriverli né cambiarli. */
+var PP_CAMPI=['i','f','c','s','ft','p','sc'];
+function ppData(d){
+  if(!/^20\d{2}-\d{2}-\d{2}$/.test(d)) return false;
+  var p=d.split('-').map(Number), x=new Date(Date.UTC(p[0],p[1]-1,p[2]));
+  return x.getUTCMonth()===p[1]-1 && x.getUTCDate()===p[2];
+}
+/* un giorno pulito, oppure null: i = totale incassato, f = non in contanti, c = coperti */
+function ppGiorno(r){
+  if(!r || typeof r!=='object' || Array.isArray(r)) return null;
+  var o={}, ok=true;
+  PP_CAMPI.forEach(function(k){
+    if(r[k]===undefined || r[k]===null) return;
+    if(typeof r[k]!=='number' || !isFinite(r[k]) || Math.abs(r[k])>=1e6 || (k!=='f' && r[k]<0)) ok=false; else o[k]=r2(r[k]);
+  });
+  return ok && o.i!==undefined && o.f!==undefined && (o.c===undefined || o.c===Math.round(o.c)) ? o : null;
+}
+function ppGiorni(v){
+  var out={}, m=ripJ(v);
+  if(ripOggetto(m) && ripOggetto(m.g)) Object.keys(m.g).forEach(function(d){ var r=ppData(d) && ppGiorno(m.g[d]); if(r) out[d]=r; });
+  return out;
+}
+async function ppDocs(server){
+  var q=query(collection(fbDb,'kv'), orderBy('__name__'), startAt('pp_'), endAt('pp_\uf8ff'));
+  return (server ? await aLeggi(q) : await aLeggiTutto(q)).filter(function(x){ return /^pp_\d{4}-\d{2}$/.test(x.id); });
+}
+async function ppLeggi(){
+  var out={};
+  try{ (await ppDocs(false)).forEach(function(x){ var g=ppGiorni(x.d.v); Object.keys(g).forEach(function(d){ if(d.slice(0,7)===x.id.slice(3)) out[d]=g[d]; }); }); }
+  catch(e){ console.warn('passepartout:',e&&e.message||e); }
+  return out;
+}
+var ppNuovo=null, ppOccupato=false;
+function ppPuo(){ return isProprietario && getDevice()==='none' && !!fbAuth.currentUser; }
+function ppPulisci(testo){ ppNuovo=null; $('ppRiep').innerHTML=''; $('ppConf').classList.add('hide'); $('ppMsg').textContent=testo||''; }
+async function ppImposta(){
+  $('vsPP').classList.toggle('hide',!ppPuo()); if(!ppPuo() || ppOccupato) return;
+  ppPulisci();
+  var g=Object.keys(await ppLeggi()).sort(); if(ppNuovo || ppOccupato) return;
+  $('ppTogli').classList.toggle('hide',!g.length);
+  $('ppMsg').textContent=g.length ? 'Caricati '+g.length+' giorni, dal '+ppGG(g[0])+' al '+ppGG(g[g.length-1])+'.' : 'Non hai ancora caricato niente.';
+}
+function ppGG(d){ return (+d.slice(8))+' '+MESI[+d.slice(5,7)-1]+' '+d.slice(0,4); }
+/* il file, controllato giorno per giorno: se uno non va, non si carica niente */
+function ppFile(testo){
+  var f=ripJ(testo), g={}, ieri=shift(servizioDate(),-1);
+  if(!ripOggetto(f) || f.tipo!=='storico-passepartout' || !ripOggetto(f.giorni)) return {no:'Questo non è un file dello storico di Passepartout.'};
+  var dd=Object.keys(f.giorni).sort(); if(!dd.length || dd.length>1500) return {no:'Nel file non ci sono giorni.'};
+  for(var i=0;i<dd.length;i++){
+    var d=dd[i], r=ppData(d) && d<=ieri && ppGiorno(f.giorni[d]);
+    if(!r) return {no:'C\'è un giorno che non va ('+d.slice(0,12)+'): non ho caricato niente.'};
+    g[d]=r;
+  }
+  return {g:g};
+}
+$('ppCarica').onclick=function(){ if(ppOccupato || !ppPuo()) return; $('ppFile').value=''; $('ppFile').click(); };
+$('ppNo').onclick=function(){ if(!ppOccupato) ppImposta(); };
+$('ppFile').onchange=async function(){
+  var file=$('ppFile').files[0]; if(!file || ppOccupato || !ppPuo()) return;
+  ppOccupato=true; ppPulisci('Leggo il file…');
+  try{
+    var f=file.size>5000000 ? {no:'Il file è troppo grande.'} : ppFile(await file.text());
+    if(f.no){ ppPulisci(f.no); return; }
+    var q={}, gia={};
+    (await aLeggi(query(collection(fbDb,'archivio'), orderBy('__name__')))).forEach(function(x){ q[x.id]=1; });
+    (await ppDocs(true)).forEach(function(x){ var g=ppGiorni(x.d.v); Object.keys(g).forEach(function(d){ gia[d]=g[d]; }); });
+    var mesi={}, sal=0, cam=[], ugu=0, metti={};
+    Object.keys(f.g).forEach(function(d){
+      if(q[d]){ sal++; return; }
+      if(gia[d]){ if(JSON.stringify(gia[d])===JSON.stringify(f.g[d])){ ugu++; return; } cam.push(d); }
+      metti[d]=f.g[d]; var m=d.slice(0,7); (mesi[m]=mesi[m]||[]).push(d);
+    });
+    var tutti=Object.keys(metti).sort(), h='';
+    Object.keys(mesi).sort().forEach(function(m){
+      h+='<div class="row"><span class="k">'+dbNomeMese(m)+'<small>'+mesi[m].length+(mesi[m].length===1?' giorno':' giorni')+' su '+dbGiorniDi(m)+'</small></span><span class="v">'+
+         eur(dbSomma(mesi[m],function(d){ return metti[d].i; }))+'</span></div>'; });
+    if(cam.length) h+='<div class="tip">'+(cam.length===1?'1 giorno era già caricato con cifre diverse e viene sostituito: ':cam.length+' giorni erano già caricati con cifre diverse e vengono sostituiti: ')+
+      cam.slice(0,6).map(function(d){ return dbData(d)+' ('+eur(gia[d].i)+' → '+eur(metti[d].i)+')'; }).join(', ')+(cam.length>6?'…':'')+'</div>';
+    ppPulisci((sal?sal+(sal===1?' giorno c\'è già in Quadra: resta quello. ':' giorni ci sono già in Quadra: restano quelli. '):'')+(ugu?ugu+(ugu===1?' era già caricato uguale. ':' erano già caricati uguali. '):'')+
+      (tutti.length?'Controlla i totali e conferma.':'Non c\'è niente di nuovo da caricare.'));
+    if(!tutti.length) return;
+    $('ppRiep').innerHTML=h; ppNuovo=metti; $('ppConf').classList.remove('hide');
+  }catch(e){ console.warn('passepartout:',e&&e.message||e); ppPulisci('Serve la connessione. Non ho caricato niente: riprova.'); }
+  finally{ ppOccupato=false; }
+};
+$('ppOk').onclick=async function(){
+  if(!ppNuovo || ppOccupato || !ppPuo()) return;
+  var metti=ppNuovo, fatti=0, mesi={}; ppOccupato=true; $('ppConf').classList.add('hide'); $('ppMsg').textContent='Carico…';
+  Object.keys(metti).forEach(function(d){ mesi[d.slice(0,7)]=1; });
+  mesi=Object.keys(mesi).sort();
+  try{
+    var ora={}; (await ppDocs(true)).forEach(function(x){ ora[x.id]=ppGiorni(x.d.v); });
+    for(var i=0;i<mesi.length;i++){
+      var g=ora['pp_'+mesi[i]]||{}, o={};
+      Object.keys(metti).forEach(function(d){ if(d.slice(0,7)===mesi[i]) g[d]=metti[d]; });
+      Object.keys(g).sort().forEach(function(d){ o[d]=g[d]; });
+      await ripScrivi(doc(fbDb,'kv','pp_'+mesi[i]),{v:JSON.stringify({g:o}), ts:Math.round(adessoMs()), by:fbAuth.currentUser.email||''}); fatti++;
+    }
+    ppOccupato=false; await ppImposta(); $('ppMsg').textContent='✓ Fatto. '+$('ppMsg').textContent+' Li trovi nella Dashboard.';
+  }catch(e){
+    console.warn('passepartout:',e&&e.message||e);
+    ppPulisci('Non riuscito: '+(fatti?'caricati '+fatti+' mesi su '+mesi.length+'. ':'')+'Controlla la connessione e ricarica lo stesso file.');
+  } finally{ ppOccupato=false; }
+};
+$('ppTogli').onclick=async function(){
+  if(ppOccupato || !ppPuo() || !confirm('Togliere tutto lo storico di Passepartout? Le chiusure di Quadra restano. Per rimetterlo basta ricaricare i file.')) return;
+  ppOccupato=true; ppPulisci('Tolgo…');
+  try{
+    var l=await ppDocs(true);
+    for(var i=0;i<l.length;i++) if(!(await withTimeout(deleteDoc(doc(fbDb,'kv',l[i].id)).then(function(){ return true; }),15000,false))) throw new Error('senza rete');
+    ppOccupato=false; await ppImposta();
+  }catch(e){ ppPulisci('Non riuscito: serve la connessione. Riprova.'); } finally{ ppOccupato=false; }
+};
+
 /* ===================== ripristino dalla copia =====================
    Legge il file di "Copia completa", lo confronta col database e rimette
    solo quello che manca. Quello che è diverso resta com'è, a meno che il
@@ -6522,6 +6692,7 @@ var RIP_TIPI=[
   {k:'versione',  uno:'versione precedente', piu:'versioni precedenti', r:new RegExp('^ver_chk_(principale|bar)_('+RIP_G+')_(pranzo|sera|apertura|pomeriggio)_\\d+$')},
   {k:'mancia',    uno:'mancia', piu:'mance', r:new RegExp('^mancia_('+RIP_G+')_[\\w-]+$')},
   {k:'riserva',   uno:'aggiunta dalla riserva', piu:'aggiunte dalla riserva', r:RIS_ID},
+  {k:'pp',        uno:'mese di Passepartout', piu:'mesi di Passepartout', r:/^pp_\d{4}-\d{2}$/},
   {k:'fondo',     uno:'fondo cassa', piu:'fondi cassa', r:/^fondo_(principale|bar)$/},
   {k:'imp',       uno:'impostazione', piu:'impostazioni', r:/^(soglia|tagli|monete|barinuso|chiusi|dipendenti)$/}
 ];
@@ -6539,6 +6710,7 @@ function ripJ(v){ try{ return JSON.parse(v); }catch(e){ return undefined; } }
 function ripValido(tipo,v){
   if(typeof v!=='string') return false;
   if(tipo.k==='imp') return ripJ(v)!==undefined;
+  if(tipo.k==='pp') return Object.keys(ppGiorni(v)).length>0;
   return ripOggetto(ripJ(v));
 }
 /* controlla il file: resta solo quello che Quadra sa di aver scritto */
@@ -6632,6 +6804,7 @@ function ripNome(id){
   if(t.k==='primo') return 'Primo conteggio delle '+(/_apertura$/.test(id)?'10:30':'17:45')+' di '+g+bar;
   if(t.k==='mancia') return 'Mancia di '+g;
   if(t.k==='riserva') return 'Dalla riserva, '+g;
+  if(t.k==='pp') return 'Passepartout, '+dbNomeMese(id.slice(3));
   return RIP_IMP[id]||id;
 }
 function ripDice(id,v){
@@ -6646,6 +6819,7 @@ function ripDice(id,v){
     return esc(String(v).slice(0,100));
   }
   if(!ripOggetto(e)) return 'non leggibile';
+  if(t.k==='pp'){ var gp=ppGiorni(v); return Object.keys(gp).length+' giorni, '+eur(Object.keys(gp).reduce(function(s,d){ return s+gp[d].i; },0)); }
   if(t.k==='mancia' || t.k==='riserva') return eur(num(e.imp))+(e['void']?' · annullata':' · valida');
   if(e.skipped) return 'saltato col PIN'+q(e.ts);
   var tot=typeof e.contatoTot==='number'?e.contatoTot:e.contato;
