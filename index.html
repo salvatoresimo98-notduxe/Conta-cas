@@ -186,7 +186,7 @@ textarea:focus{border-color:var(--ink);}
 /* telefono del titolare: si guarda soltanto */
 body.consulta #save,body.consulta #unlock,body.consulta .amano,
 body.consulta #vsTagli,body.consulta #vsSoglia,body.consulta #vsBar,body.consulta #vsMonete,body.consulta #vsChiuso,
-body.consulta #vsDati>:nth-child(-n+3){display:none !important;}
+body:not(.proprietario) #vsDati>:nth-child(-n+3){display:none !important;}
 body.consulta.nonfatto .cols .card:not(#cPromemoria),body.consulta.nonfatto #cNota,
 body.consulta.nonfatto #cActs,body.consulta.nonfatto #verd{display:none !important;}
 /* la prima pagina del telefono è l'archivio: niente conteggio né frecce dei giorni */
@@ -240,6 +240,26 @@ body.guided.glast .hist,body.guided.glast .foot{display:block;}
 #csBody .row .k{font-size:.86rem;}
 
 /* ============ PIN ============ */
+#attB{position:fixed;left:12px;right:12px;bottom:12px;z-index:89;max-width:720px;margin:0 auto;background:#fdf1d8;border:2px solid var(--red);border-radius:13px;box-shadow:0 6px 24px rgba(31,29,24,.25);padding:12px 16px;font-size:.9rem;font-weight:700;color:var(--ink);}
+#attB button{border:1px solid var(--ink);background:var(--card);border-radius:9px;min-height:42px;padding:0 14px;margin:8px 8px 0 0;font:inherit;font-size:.82rem;font-weight:700;}
+#firBox,#opSheet{position:fixed;inset:0;z-index:98;background:rgba(31,29,24,.55);display:flex;align-items:center;justify-content:center;padding:16px;}
+#opSheet{z-index:97;}
+#firBox .gbox,#opSheet .gbox{max-height:92vh;display:flex;flex-direction:column;}
+#firBox .gbody,#opSheet .gbody{overflow-y:auto;}
+#firNomi{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;}
+#firNomi button{flex:1 1 30%;min-height:48px;border:1px solid var(--rule);border-radius:11px;background:var(--card);color:var(--ink);font:inherit;font-weight:700;overflow-wrap:anywhere;}
+#firNomi button.on{background:var(--ink);color:#fff;border-color:var(--ink);}
+#firIn{width:100%;height:54px;text-align:center;font-family:'JetBrains Mono',monospace;font-size:1.6rem;letter-spacing:.5em;border:1px solid var(--rule);border-radius:11px;background:var(--card);outline:none;}
+#firIn:focus{border-color:var(--ink);}
+#firOk,#opOk{width:100%;min-height:48px;border:none;border-radius:11px;background:var(--ink);color:#fff;font:inherit;font-weight:800;}
+#firOk:disabled{background:var(--rule);color:var(--faint);}
+#firSenza{width:100%;min-height:44px;margin-top:8px;border:1px solid var(--rule);border-radius:11px;background:var(--card);color:var(--soft);font:inherit;font-weight:700;}
+#opSheet input{width:100%;min-height:46px;margin-top:8px;border:1px solid var(--rule);border-radius:10px;padding:0 12px;font:inherit;background:var(--card);}
+.oprow{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--rule);font-size:.88rem;}
+.oprow span{flex:1;overflow-wrap:anywhere;font-weight:700;}
+.oprow.off span{color:var(--faint);font-weight:500;}
+.oprow button{border:1px solid var(--rule);background:var(--card);border-radius:8px;min-height:38px;padding:0 10px;font:inherit;font-size:.76rem;font-weight:700;}
+.firmab.ko{color:var(--red);font-weight:700;}
 #pinBox{position:fixed;inset:0;z-index:98;background:rgba(31,29,24,.55);
   display:flex;align-items:center;justify-content:center;padding:16px;}
 #pinIn{width:100%;height:54px;text-align:center;font-family:'JetBrains Mono',monospace;
@@ -273,8 +293,14 @@ html.big .verd .big{font-size:1.5rem;}
 
 /* ============ acconti ============ */
 .addrow{display:flex;gap:7px;}
-#accSheet,#risSheet{position:fixed;inset:0;z-index:92;background:rgba(31,29,24,.5);display:flex;align-items:center;justify-content:center;padding:14px;}
-#accSheet .gbody,#risSheet .gbody{overflow-y:auto;}
+#accSheet,#risSheet,#ripSheet{position:fixed;inset:0;z-index:92;background:rgba(31,29,24,.5);display:flex;align-items:center;justify-content:center;padding:14px;}
+#accSheet .gbody,#risSheet .gbody,#ripSheet .gbody{overflow-y:auto;}
+#ripSheet .gbox{max-height:90vh;display:flex;flex-direction:column;}
+#ripOk{width:100%;min-height:48px;margin-top:14px;border-radius:10px;border:2px solid var(--ink);background:var(--card);font:inherit;font-weight:800;color:var(--ink);}
+#ripOk:disabled{opacity:.45;}
+.ripd{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--rule);font-size:.85rem;}
+.ripd input{width:22px;height:22px;flex:none;margin-top:2px;}
+.ripd small{display:block;color:var(--soft);line-height:1.45;overflow-wrap:anywhere;}
 .locked #accApri{pointer-events:auto;opacity:1;}
 .nomib{display:block;margin:10px auto 0;border:none;background:none;font:inherit;font-size:.78rem;font-weight:700;color:var(--soft);text-decoration:underline;}
 body.consulta .nomib{display:none;}
@@ -662,6 +688,39 @@ body.capo #helpBtn{width:auto;padding:0 14px;border-radius:999px;border:2px soli
   </div>
 </div>
 
+<div id="firBox" class="hide">
+  <div class="gbox" style="max-width:380px">
+    <div class="ghead">
+      <div><div class="gtitle">Chi sta salvando?</div><div class="gstep">Il tuo nome e il tuo PIN</div></div>
+      <button class="gclose" id="firX" aria-label="Chiudi">×</button>
+    </div>
+    <div class="gbody">
+      <div id="firNomi"></div>
+      <input type="password" inputmode="numeric" id="firIn" maxlength="6" autocomplete="off" placeholder="••••" aria-label="PIN operatore">
+      <div class="gerr" id="firErr"></div>
+      <button type="button" id="firOk">Firma e salva</button>
+      <button type="button" id="firSenza" class="hide">Salva senza verifica</button>
+    </div>
+  </div>
+</div>
+
+<div id="opSheet" class="hide">
+  <div class="gbox" style="max-width:420px">
+    <div class="ghead">
+      <div><div class="gtitle">Operatori</div><div class="gstep">chi può firmare chiusure e conteggi</div></div>
+      <button class="gclose" id="opX" aria-label="Chiudi">×</button>
+    </div>
+    <div class="gbody">
+      <div id="opLista"></div>
+      <div class="vsl" style="margin-top:16px">Aggiungi</div>
+      <input id="opNome" maxlength="30" placeholder="Nome" autocomplete="off" aria-label="Nome">
+      <input id="opPin" type="password" inputmode="numeric" maxlength="6" placeholder="PIN da 4 a 6 cifre" autocomplete="off" aria-label="PIN">
+      <button type="button" id="opOk" style="margin-top:10px">Aggiungi</button>
+      <div class="vsd" id="opMsg"></div>
+    </div>
+  </div>
+</div>
+
 <div id="viewSet" class="hide">
   <div class="gbox" style="max-width:400px">
     <div class="ghead">
@@ -722,8 +781,16 @@ body.capo #helpBtn{width:auto;padding:0 14px;border-radius:999px;border:2px soli
           <button id="pinSet">Imposta PIN</button>
           <button id="pinChg">Cambia PIN</button>
           <button id="pinDel">Rimuovi</button>
+          <button id="pinSposta" class="hide">Cambia PIN</button>
+          <button id="perProva" class="hide">Controlla i permessi</button>
         </div>
+        <div class="vsd" id="pinMsg"></div>
         <div class="vsd">Vale su tutti i dispositivi.</div>
+      </div>
+      <div id="vsOp" class="hide">
+        <div class="vsl" style="margin-top:18px">Operatori</div>
+        <div class="pinbtns"><button id="opApri">Nomi e PIN operatore</button></div>
+        <div class="vsd">Con almeno un nome, per salvare serve la firma.</div>
       </div>
       <div id="vsMonete">
         <div class="vsl" style="margin-top:18px">Monete</div>
@@ -812,6 +879,21 @@ body.capo #helpBtn{width:auto;padding:0 14px;border-radius:999px;border:2px soli
     </div>
   </div>
 </div>
+
+<div id="ripSheet" class="hide">
+  <div class="gbox" style="max-width:440px">
+    <div class="ghead">
+      <div><div class="gtitle">Ripristina dalla copia</div><div class="gstep" id="ripSub"></div></div>
+      <button class="gclose" id="ripX" aria-label="Chiudi">×</button>
+    </div>
+    <div class="gbody">
+      <div id="ripBody"></div>
+      <button type="button" id="ripOk" class="hide"></button>
+      <div class="vsd" id="ripMsg"></div>
+    </div>
+  </div>
+</div>
+<input type="file" id="ripFile" class="hide" aria-label="File della copia">
 
 <div id="persone" class="hide">
   <div class="gbox" style="max-width:380px">
@@ -984,6 +1066,7 @@ body.capo #helpBtn{width:auto;padding:0 14px;border-radius:999px;border:2px soli
   </div>
 </div>
 
+<div id="attB" class="hide" role="alert"><span id="attTxt"></span><br><button type="button" id="attRip">Riprova</button><button type="button" id="attVedi">Vedi i numeri</button><button type="button" id="attVia">Togli avviso</button></div>
 <header>
   <div class="hbar">
     <h1 class="brand">Quadra</h1>
@@ -1242,7 +1325,7 @@ body.capo #helpBtn{width:auto;padding:0 14px;border-radius:999px;border:2px soli
 </div>
 
 <div class="foot">
-  <div id="appVer" style="font-weight:800">Quadra — versione v2.4</div>
+  <div id="appVer" style="font-weight:800">Quadra — versione v3.0</div>
 </div>
 </div>
 
@@ -1376,6 +1459,9 @@ var isStaff=false;
 /* il capo guarda soltanto: il database gli nega ogni scrittura, qui non si prova nemmeno */
 var CAPO_UID='xnHUkmtcdoYsm6dz69UCMrjo9QI2';
 var isCapo=false;
+/* l'account personale di Simo: solo lui imposta e cambia il PIN */
+var PROPRIETARIO_UID='UwLhv0fmJhSpv6uuICPX8329AWs1';
+var isProprietario=false;
 var integ={ principale:{src:'riserva',qty:{}}, bar:{src:'altra',qty:{}} };
 var calc={}, chiusura={keep:{},take:{},keepTot:0,takeTot:0,inRange:true};
 
@@ -1389,10 +1475,11 @@ var store={
     try{ var d=await getDoc(doc(fbDb,'kv',docId(k))); return d.exists()? d.data().v : null; }
     catch(e){ return null; }
   },
-  set:async function(k,v){
+  set:async function(k,v,copia){
     if(isCapo) return false;
-    try{ await setDoc(doc(fbDb,'kv',docId(k)),
-          {v:v, ts:adessoMs(), by:(fbAuth.currentUser?fbAuth.currentUser.email:'')}); return true; }
+    var o={v:v, ts:adessoMs(), by:(fbAuth.currentUser?fbAuth.currentUser.email:'')};
+    if(copia) o.ver=copia;
+    try{ await setDoc(doc(fbDb,'kv',docId(k)),o); return true; }
     catch(e){ return false; }
   },
   del:async function(k){
@@ -1736,13 +1823,17 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 
 /* ===================== dalla riserva =====================
    Soldi presi dalla riserva e messi nel cassetto durante il servizio:
-   contano nel contante atteso. Serve il PIN, resta chi e quando.      */
+   contano nel contante atteso. Il PIN si chiede all'apertura; la finestra
+   si chiude da sola, così non resta aperta senza il titolare.          */
 var ris=[], risUnsub=null, risWatchDate=null, risCassaSel='principale';
 function risQuery(d){ var a='riserva_'+d+'_'; return query(collection(fbDb,'kv'), orderBy('__name__'), startAt(a), endAt(a+'\uf8ff')); }
+/* il nome del documento finisce nella pagina: vale solo quello che crea Quadra */
+var RIS_ID=/^riserva_\d{4}-\d{2}-\d{2}_\d+_\d+$/;
 function risParse(snap){
   var out=[];
   snap.forEach(function(x){
-    try{ var o=JSON.parse(x.data().v); o.id=x.id; if(num(o.imp)>0 && CASSE[o.cassa]) out.push(o); }catch(e){}
+    if(!RIS_ID.test(x.id)) return;
+    try{ var o=JSON.parse(x.data().v); o.id=x.id; if(num(o.imp)>0 && (o.cassa==='principale' || o.cassa==='bar')) out.push(o); }catch(e){}
   });
   return out.sort(function(a,b){ return (a.ts||0)-(b.ts||0); });
 }
@@ -1791,7 +1882,7 @@ function renderRisSheet(){
   var v=(risWatchDate===risGiorno ? ris : risOggi);
   $('risList').innerHTML=v.map(function(x){
     return '<div class="risr'+(x['void']?' void':'')+'"><span>'+hhmm(x.ts)+' · '+whoName(x.by)+' · '+CASSE[x.cassa].nome.replace('Cassa ','')+'</span><b>+ '+eur(num(x.imp))+'</b>'+
-      (x['void']?'':'<button type="button" data-id="'+x.id+'">annulla</button>')+'</div>';
+      (x['void']?'':'<button type="button" data-id="'+esc(x.id)+'">annulla</button>')+'</div>';
   }).join('');
 }
 async function openRis(){
@@ -1802,8 +1893,22 @@ async function openRis(){
   risOggi=await risLeggi(risGiorno); renderRisSheet();
   setTimeout(function(){ $('risIn').focus(); },60);
 }
-function closeRis(){ $('risSheet').classList.add('hide'); }
-$('risBtn').onclick=openRis;
+var risTimer=null, risApre=false;
+function risAperta(){ return !$('risSheet').classList.contains('hide'); }
+var risFine=0;                 /* il permesso del database dura 5 minuti: la finestra si chiude prima */
+function risScade(ms){ clearTimeout(risTimer); risTimer=setTimeout(closeRis,Math.max(0,Math.min(ms,risFine-Date.now()))); }
+function closeRis(){ clearTimeout(risTimer); $('risSheet').classList.add('hide'); }
+$('risBtn').onclick=async function(){
+  if(risApre || risAperta()) return;
+  risApre=true;
+  try{ if(!(await requirePin('Dalla riserva','Serve il PIN del titolare','riserva'))) return; }
+  finally { risApre=false; }
+  if(!fbAuth.currentUser) return;
+  risFine=Date.now()+270000; risScade(60000); await openRis();
+};
+/* un minuto senza toccarla e si chiude */
+['input','pointerdown'].forEach(function(e){ $('risSheet').addEventListener(e,function(){ if(risAperta()) risScade(60000); }); });
+document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='hidden') closeRis(); });
 $('risX').onclick=closeRis;
 $('risSheet').onclick=function(e){ if(e.target===$('risSheet')) closeRis(); };
 Array.prototype.forEach.call(document.querySelectorAll('#risCassa button'),function(b){
@@ -1814,21 +1919,20 @@ async function risBloccata(c,d){
   return (await risChiusa(c,d,'sera')) || (c==='bar' && await risChiusa('principale',d,'sera'));
 }
 $('risOk').onclick=async function(){
-  if(risInCorso) return;
+  if(risInCorso || !risAperta()) return;
   var imp=r2(num($('risIn').value)), c=risCassaSel, d=risGiorno;
   if(!(imp>0)){ $('risMsg').textContent='Scrivi quanto stai mettendo nel cassetto.'; return; }
   risInCorso=true;
   try{
     if(await risBloccata(c,d)){ $('risMsg').textContent='La serata è già chiusa: per aggiungere soldi sblocca prima la chiusura.'; return; }
-    if(!(await requirePin('Dalla riserva','Aggiungi '+eur(imp)+' · PIN del titolare'))) return;
     var ts=Math.round(adessoMs());
     var x={cassa:c, d:d, imp:imp, ts:ts, by:fbAuth.currentUser?(fbAuth.currentUser.email||''):'',
       dopoPranzo:!!((await store.get(key(c,d,'pranzo'))) || (await store.get(key('principale',d,'pranzo'))))};
     var id='riserva_'+d+'_'+ts+'_'+Math.floor(Math.random()*1e4);
     var ok=await withTimeout(store.set(id,JSON.stringify(x)),4000,true);
-    if(!ok){ $('risMsg').textContent='Non salvato: riprova.'; return; }
+    if(!ok){ $('risMsg').textContent='Non salvato: chiudi, rimetti il PIN e riprova.'; return; }
     $('risIn').value=''; $('risMsg').textContent='Aggiunti '+eur(imp)+': Quadra li conta nel contante atteso.';
-    risOggi=await risLeggi(d); renderRisSheet();
+    risOggi=await risLeggi(d); renderRisSheet(); if(risAperta()) risScade(5000);
   } finally { risInCorso=false; }
 };
 $('risList').onclick=async function(ev){
@@ -1836,9 +1940,9 @@ $('risList').onclick=async function(ev){
   var id=b.dataset.id, d=risGiorno;
   var x=(risWatchDate===d?ris:risOggi).filter(function(y){ return y.id===id; })[0]; if(!x) return;
   if(await risBloccata(x.cassa,d)){ $('risMsg').textContent='La serata è già chiusa: sblocca prima la chiusura.'; return; }
-  if(!(await requirePin('Annulla aggiunta','Serve il PIN del titolare'))) return;
+  if(!risAperta() || !confirm('Annullare l\'aggiunta di '+eur(num(x.imp))+'?')) return;
   var n={cassa:x.cassa, d:x.d, imp:x.imp, ts:x.ts, by:x.by, dopoPranzo:!!x.dopoPranzo, 'void':true, voidBy:fbAuth.currentUser?(fbAuth.currentUser.email||''):''};
-  await withTimeout(store.set(id,JSON.stringify(n)),4000,true);
+  if(!(await withTimeout(store.set(id,JSON.stringify(n)),4000,true))){ $('risMsg').textContent='Non annullato: chiudi, rimetti il PIN e riprova.'; return; }
   risOggi=await risLeggi(d); renderRisSheet();
 };
 
@@ -2327,7 +2431,8 @@ function renderCapo(){
   var rig=function(n,sotto,val,cls){ return '<div class="crig"><span>'+n+(sotto?'<small>'+sotto+'</small>':'')+'</span><span class="v '+(cls||'')+'">'+val+'</span></div>'; };
   var rigD=function(n,sotto,d){ return rig(n,sotto,parole(d),zero(d)?'ok':'ko'); };
   var box1=function(t,corpo){ return corpo ? '<div class="cbox">'+(t?'<h3>'+t+'</h3>':'')+corpo+'</div>' : ''; };
-  var quando=nome+' · chiuso alle '+hhmm(e.ts)+(e.by?' da '+whoName(e.by):'');
+  var quando=nome+' · chiuso alle '+hhmm(e.ts)+(e.by?' da '+whoName(e.by)+firmaPosto(docId(key(cassa,date,turno))):'');
+  firmaMostra(docId(key(cassa,date,turno)),e);
   var contato=num(e.contatoTot!==undefined?e.contatoTot:e.contato);
   var note=function(chi,t){ return t ? '<div class="cnota"><small>'+chi+'</small>'+esc(t)+'</div>' : ''; };
   if(typeof e.diff!=='number'){
@@ -2479,8 +2584,8 @@ function oraStato(){
         : c.el<=-tol ? 'Passepartout segna '+eur(-c.el)+' di POS o altri in più: controlla quei pagamenti.'
         : 'POS e altri coincidono: mancano contanti, riconta.';
       return {t:'Mancano '+eur(-calc.diff)+': fai una verifica', va: scritta?'save':'nota', c:'warn',
-              s: scritta ? 'Nella nota c\'è il tuo nome? Poi premi Salva check.'+poi
-                         : perche+' Scrivi il tuo nome nella nota.'};
+              s: scritta ? (firmaServe()?'':'Nella nota c\'è il tuo nome? ')+'Poi premi Salva check.'+poi
+                         : perche+(firmaServe()?' Scrivi nella nota cosa hai controllato.':' Scrivi il tuo nome nella nota.')};
     }
     if(c && Math.abs(calc.diff)<tol && Math.abs(c.el)>=tol)
       return {t:'Non manca niente: un pagamento è battuto male', va:'save', c:'warn',
@@ -2621,7 +2726,7 @@ function recalc(){
 
   var needNote = full && ready && Math.abs(diff)>soglia;
   $('noteReq').classList.toggle('hide',!needNote);
-  $('fNota').placeholder = (full && ready && diff<-0.005) ? 'Scrivi il tuo nome e cosa hai controllato'
+  $('fNota').placeholder = (full && ready && diff<-0.005) ? (firmaServe()?'Scrivi cosa hai controllato':'Scrivi il tuo nome e cosa hai controllato')
                                                           : 'Nota o motivazione (facoltativa)';
   $('sLbl').textContent=soglia;
   var presto = !locked && pranzoPresto();
@@ -3090,8 +3195,9 @@ function setLocked(v){
   document.body.classList.toggle('locked',v);
   vistaConsulta();
   $('lockB').innerHTML = v
-    ? '<span class="badge">Salvato</span>'+(savedBy?' <span class="byline">da '+whoName(savedBy)+'</span>':'')
+    ? '<span class="badge">Salvato</span>'+(savedBy?' <span class="byline">da '+whoName(savedBy)+firmaPosto(docId(key(cassa,date,turno)))+'</span>':'')
     : '';
+  if(v) setTimeout(function(){ if(locked && savedDoc) firmaMostra(docId(key(cassa,date,turno)),savedDoc); },0);
   $('unlock').classList.toggle('hide',!v);
   $('save').textContent = v?'Check salvato':'Salva check';
   if(v) $('save').disabled=true;
@@ -3100,24 +3206,41 @@ var savedDoc=null;              /* il check salvato della schermata aperta */
 $('unlock').onclick=async function(){
   if(caricando) return;
   var k=curKey;
-  if(!(await requirePin('Sblocca il check','Serve il PIN del titolare'))) return;
+  if(!(await requirePin('Sblocca il check','Serve il PIN del titolare','correggi',docId(key(cassa,date,turno))))) return;
   if(k!==curKey || !locked) return;
   if(!confirm('Sbloccare il check per correggerlo? Torna da fare finché non lo risalvi.'))return;
+  sbloccoInCorso=true; $('unlock').disabled=true;
+  var aperto=false;
+  try{ aperto=await riapri(cassa,date,turno); } finally { sbloccoInCorso=false; $('unlock').disabled=false; }
+  if(k!==curKey) return;
+  if(!aperto){ $('msg').textContent='Non sbloccato: controlla la connessione, rimetti il PIN e riprova.'; return; }
   setLocked(false); formSnap=contaSnap();
-  riapri(cassa,date,turno);
   renderDone(); renderPrefill(); recalc(); hideShare(); renderVersioni();
   gStep=0; renderGuided();
   $('msg').textContent='Check sbloccato — ricordati di risalvare.';
 };
 /* lo sblocco va registrato: deve valere anche riaprendo l'app e sugli altri dispositivi */
-function riapri(c,d,t){
-  if(savedDoc){ archivia(key(c,d,t),savedDoc); savedDoc.riaperto=true; store.set(key(c,d,t),JSON.stringify(savedDoc)); }
+var sbloccoInCorso=false;
+async function riapri(c,d,t){
+  var k=key(c,d,t), g=await readDocSafe(k,2,400), e=null;
+  if(!g.ok || !g.v) return false;
+  try{ e=JSON.parse(g.v); }catch(x){ return false; }
+  if(!e || typeof e!=='object') return false;
+  if(!e.riaperto){
+    /* la copia è il documento così com'è: il database controlla che sia identica */
+    var copia=docId('ver:'+k+':'+('0000000000000'+Math.round(num(e.ts))).slice(-13));
+    store.set(copia,g.v);
+    e.riaperto=true;
+    if((await withTimeout(store.set(k,JSON.stringify(e),copia),8000,null))===false) return false;
+  }
+  savedDoc=e;
   for(var i=0;i<hist.length;i++){
     if(hist[i].c===c && hist[i].d===d && hist[i].t===t){
       hist[i].aperto=true; store.set('hist',JSON.stringify(hist)); break;
     }
   }
   renderHist();
+  return true;
 }
 
 /* ===================== versioni precedenti =====================
@@ -3414,16 +3537,27 @@ async function doSave(){
     }
   }
 
+  var sc=cassa, sd=date, st=turno, sk=curKey;
+  var gia=daSostituire(key(sc,sd,st));
+  if(gia && gia.ts && !gia.riaperto){
+    $('msg').textContent='Questo check è già stato salvato da un altro dispositivo: lo ricarico.'; delete drafts[sk]; curKey=null; load(); return;
+  }
+  /* la firma vale per questi numeri: se intanto cambiano, si rifà */
+  p=clone(p);
+  if(!(await firmaChiedi(docId(key(sc,sd,st)),p))) return;
+  if(curKey!==sk || locked || caricando || p.contato!==calc.contatoP || (calc.full && (p.atteso!==calc.atteso || p.contatoTot!==calc.contato))){
+    $('msg').textContent='Qualcosa è cambiato mentre firmavi: controlla e premi di nuovo Salva check.'; return;
+  }
+  me=p.by;
   /* Le scritture partono tutte insieme: se la rete è lenta o l'app viene chiusa,
      il fondo non resta indietro in attesa che il server confermi il check. */
-  var sc=cassa, sd=date, st=turno, sk=curKey;
   $('save').disabled=true;
   var vecchio=daSostituire(key(sc,sd,st));
   if(vecchio && vecchio.ts){
     archivia(key(sc,sd,st),vecchio);
     p.prima=(Array.isArray(vecchio.prima)?vecchio.prima:[]).concat([riassunto(vecchio)]);
   }
-  var wCheck=store.set(key(sc,sd,st),JSON.stringify(p));
+  var wCheck=salvaSicuro(docId(key(sc,sd,st)),JSON.stringify(p));
   var wFondo=[];
 
   /* chiusura serale della sola cassa bar */
@@ -3447,14 +3581,14 @@ async function doSave(){
     }
   }
 
+  var histPrima=hist.slice();
   var wHist=addHist({c:sc,d:sd,t:st,diff:calc.full?calc.diff:null,
              contato:calc.full?calc.contato:calc.contatoP, by:me, mod:p.prima?p.prima.length:undefined});
 
   var esito=await withTimeout(Promise.all([wCheck, Promise.all(wFondo)]),5000,null);
   if(esito && !esito[0]){
-    hist=hist.filter(function(h){ return !(h.c===sc&&h.d===sd&&h.t===st); });
-    store.set('hist',JSON.stringify(hist)); renderHist();
-    $('msg').textContent='Salvataggio non riuscito.'; $('save').disabled=false; return;
+    hist=histPrima; store.set('hist',JSON.stringify(hist)); renderHist();
+    $('msg').textContent='Salvataggio non riuscito: il database lo ha rifiutato. Riapri Quadra e riprova.'; $('save').disabled=false; return;
   }
   var fondoKo = !!esito && esito[1].indexOf(false)>=0;
   await withTimeout(wHist,2000,null);
@@ -3741,9 +3875,9 @@ $('gBack').onclick=function(){ if(gStep>0){ gStep--; renderGuided(); window.scro
 $('gFwd').onclick=function(){ gStep++; renderGuided(); window.scrollTo({top:0,behavior:'smooth'}); };
 
 /* ===================== PIN degli storici =====================
-   Il PIN non è mai salvato in chiaro: si conserva solo l'impronta
-   (SHA-256 con un sale casuale), sincronizzata tra i dispositivi.
-   È un blocco dell'interfaccia: ferma chi prende il tablet in mano. */
+   Il PIN lo controlla il worker: qui e nel database non c'è più niente
+   da cui ricavarlo, e i tentativi li conta lui. Finché il titolare non
+   l'ha spostato, vale quello vecchio (impronta nel database).         */
 var pinData=null, pinErr=false, pinFails=0, pinLockUntil=0;
 var PIN_KO='Non riesco a leggere il PIN: controlla la connessione e riprova.';
 /* errori e attesa restano anche ricaricando la pagina */
@@ -3765,15 +3899,38 @@ function newSalt(){
   var a=new Uint8Array(16); crypto.getRandomValues(a);
   return Array.prototype.map.call(a,function(b){ return ('0'+b.toString(16)).slice(-2); }).join('');
 }
+/* una volta spostato non torna indietro: questo dispositivo se lo ricorda */
+var pinStatoAt=0;
+function pinFuori(si){
+  try{ if(si) localStorage.setItem('quadra:pinfuori','1'); return localStorage.getItem('quadra:pinfuori')==='1'; }catch(e){ return !!si; }
+}
+async function pinStato(){
+  if(!fbAuth.currentUser) return null;
+  var r=await withTimeout(ntfChiedi('/pin/stato'),5000,null);
+  if(r && r.stato===200 && r.j.impostato===true) pinFuori(true);
+  return r && r.stato===200 ? r.j : null;
+}
 async function loadPin(){
+  if(!isCapo && !pinFuori() && Date.now()-pinStatoAt>60000){ pinStatoAt=Date.now(); await pinStato(); }
+  if(pinFuori()){ pinData={fuori:true}; pinErr=false; return; }
   /* "non riesco a leggerlo" non vuol dire "non c'è": nel dubbio si resta chiusi */
   var r=await readDocSafe('pin',2,400);
   pinData=null; pinErr=!r.ok;
   if(r.v){
-    try{ var o=JSON.parse(r.v); if(o && o.hash && o.salt) pinData=o; }catch(e){}
-    if(!pinData) pinErr=true;
+    try{ var o=JSON.parse(r.v); if(o && o.hash && o.salt && !o.spento) pinData=o; }catch(e){}
+    if(!pinData){ pinErr=true; pinStatoAt=0; }
   }
 }
+/* chiede al worker: '' se è giusto, altrimenti cosa dire */
+async function pinDalWorker(v,per,documento){
+  if(!/^\d{4,8}$/.test(v)) return 'PIN errato.';
+  var r=await ntfChiedi('/pin/verifica',{pin:v, per:per||'', doc:documento||''});
+  if(r.stato===200 && r.j.ok===true) return '';
+  if(r.stato===429) return 'Troppi tentativi. Riprova tra '+pinAttesa(r.j.attesa)+'.';
+  if(r.j.errato) return 'PIN errato.'+(r.j.restano<=2 ? ' Ancora '+r.j.restano+(r.j.restano===1?' tentativo.':' tentativi.') : '');
+  return 'Non riesco a controllare il PIN: serve internet. Riprova.';
+}
+function pinAttesa(s){ s=Math.max(1,Math.ceil(num(s))); return s<90 ? s+' secondi' : Math.ceil(s/60)+' minuti'; }
 async function pinMatches(v){
   if(!pinData) return false;
   return (await sha256(pinData.salt+':'+v))===pinData.hash;
@@ -3802,12 +3959,21 @@ $('pinIn').oninput=function(){ $('pinIn').value=$('pinIn').value.replace(/\D/g,'
 $('pinIn').onkeydown=function(e){ if(e.key==='Enter') $('pinOk').click(); };
 
 /* chiede il PIN se impostato: ogni volta, senza tenere niente sbloccato */
-async function requirePin(title,sub){
+/* per: quale permesso a tempo chiedere al database (riserva, correggi, salto, impostazioni, mancia) */
+async function requirePin(title,sub,per,documento){
   if(isCapo) return true;          /* il suo accesso basta: non può cambiare niente */
   await loadPin();
   if(!pinData && !pinErr) return true;
-  leggiTentativi();
   var err='';
+  if(pinData && pinData.fuori){
+    while(true){
+      var w=await askPin(title||'Storico protetto',sub||'Inserisci il PIN',err);
+      if(w===null) return false;
+      err=await pinDalWorker(w,per,documento);
+      if(!err) return true;
+    }
+  }
+  leggiTentativi();
   while(true){
     if(pinErr) err=PIN_KO;
     else if(adessoMs()<pinLockUntil){
@@ -3815,7 +3981,7 @@ async function requirePin(title,sub){
     }
     var v=await askPin(title||'Storico protetto',sub||'Inserisci il PIN',err);
     if(v===null) return false;
-    if(pinErr){ await loadPin(); if(pinErr) continue; if(!pinData) return true; err=''; }
+    if(pinErr){ await loadPin(); if(pinErr) continue; if(!pinData) return true; if(pinData.fuori) return requirePin(title,sub,per,documento); err=''; }
     if(adessoMs()<pinLockUntil){ continue; }
     if(await pinMatches(v)){
       pinFails=0; pinLockUntil=0; salvaTentativi(); return true;
@@ -3829,11 +3995,12 @@ async function requirePin(title,sub){
 }
 
 /* chiede un PIN nuovo due volte */
-async function askNewPin(){
+async function askNewPin(sei){
   var err='';
   while(true){
-    var a=await askPin('Nuovo PIN','Da 4 a 6 cifre',err);
+    var a=await askPin('Nuovo PIN',sei?'6 cifre, diverso da quello di prima':'Da 4 a 6 cifre',err);
     if(a===null) return null;
+    if(sei && !/^\d{6}$/.test(a)){ err='Il PIN deve avere 6 cifre.'; continue; }
     if(!/^\d{4,6}$/.test(a)){ err='Il PIN deve avere da 4 a 6 cifre.'; continue; }
     var b=await askPin('Conferma PIN','Inseriscilo di nuovo');
     if(b===null) return null;
@@ -3847,7 +4014,53 @@ async function savePin(v){
   await store.set('pin',JSON.stringify(pinData));
 }
 
+/* al posto dell'impronta vecchia ne resta una a caso: una Quadra non aggiornata resta chiusa, non aperta */
+async function pinSpegniVecchio(){
+  var g=await readDocSafe('pin',2,400); if(!g.ok) return false;
+  try{ if(g.v && JSON.parse(g.v).spento) return true; }catch(e){}
+  return await withTimeout(store.set('pin',JSON.stringify({salt:newSalt(), hash:newSalt()+newSalt(), spento:true})),8000,false);
+}
+/* solo dal telefono del proprietario */
+async function pinProprietario(){
+  var st=await pinStato(), dice=function(x){ $('pinMsg').textContent=x; };
+  if(!st){ dice('Serve internet, e il worker aggiornato. Riprova.'); return; }
+  var vecchio='', err='';
+  if(st.impostato){
+    if(!st.fresco){
+      vecchio=await askPin('PIN di adesso','Dimenticato? Esci da Quadra, rientra con la password e riprova entro 10 minuti'); if(vecchio===null) return;
+    }
+  } else {
+    await loadPin();
+    if(pinErr){ dice(PIN_KO); return; }
+    if(pinData && !(await requirePin('PIN di adesso','Quello che usi oggi'))) return;
+  }
+  while(true){
+    var v=await askNewPin(true); if(!v) return;
+    if(!st.impostato && pinData && !pinData.fuori && await pinMatches(v)){ alert('Scegline uno diverso: quello di prima si poteva ricavare dal PC.'); continue; }
+    var r=await ntfChiedi('/pin/imposta',{nuovo:v, vecchio:vecchio});
+    if(r.stato===200) break;
+    if(r.j.semplice){ alert(r.j.motivo); continue; }
+    dice(r.stato===429 ? 'Troppi tentativi. Riprova tra '+pinAttesa(r.j.attesa)+'.' : (r.j.motivo||'Non riuscito: serve internet. Riprova.')); return;
+  }
+  pinFuori(true); await loadPin();
+  dice((await pinSpegniVecchio()) ? 'Fatto: da adesso vale il PIN nuovo, su tutti i dispositivi.'
+    : 'Il PIN nuovo vale già, ma non sono riuscito a togliere quello vecchio dal database: riapri ⚙ con la rete.');
+}
+
 function renderPinSet(){
+  var fuori=!!(pinData && pinData.fuori);
+  $('pinSposta').classList.toggle('hide', !isProprietario);
+  $('vsOp').classList.toggle('hide', !(isProprietario && fuori));
+  $('perProva').classList.toggle('hide', !(isProprietario && fuori));
+  $('pinSposta').textContent=fuori?'Cambia PIN':'Metti il PIN al sicuro';
+  if(fuori || isProprietario){
+    $('vsPin').classList.toggle('hide', isStaff); $('vsDati').classList.toggle('hide', isStaff); disarmaWipe();
+    $('pinState').textContent=fuori ? (isProprietario ? 'Attivo e al sicuro: lo controlla il server.' : 'Attivo. Si cambia solo dal telefono del titolare.')
+      : 'Oggi il PIN si può ricavare dal PC di cassa. Scegline uno nuovo: lo controllerà il server.';
+    ['pinSet','pinChg','pinDel'].forEach(function(i){ $(i).classList.add('hide'); });
+    if(fuori && isProprietario) pinSpegniVecchio();
+    return;
+  }
   $('vsPin').classList.toggle('hide', isStaff);
   $('vsDati').classList.toggle('hide', isStaff);
   disarmaWipe();
@@ -3858,6 +4071,15 @@ function renderPinSet(){
   $('pinChg').classList.toggle('hide', !pinData);
   $('pinDel').classList.toggle('hide', !pinData);
 }
+$('perProva').onclick=async function(){
+  $('pinMsg').textContent='Controllo…';
+  var r=await ntfChiedi('/permessi/prova',{});
+  $('pinMsg').textContent=r.stato===200 ? '✓ Il server riesce a dare i permessi al PC di cassa.' : '⚠️ '+(r.j.motivo||'Non riesco a controllare: serve internet, e il worker aggiornato.');
+};
+$('pinSposta').onclick=async function(){
+  $('pinMsg').textContent=''; $('viewSet').classList.add('hide');
+  try{ await pinProprietario(); } finally { renderPinSet(); $('viewSet').classList.remove('hide'); }
+};
 $('pinSet').onclick=async function(){
   await loadPin();                       /* nel frattempo potrebbe esserci già, o non leggersi */
   if(pinData || pinErr){ renderPinSet(); return; }
@@ -3878,6 +4100,198 @@ $('pinDel').onclick=async function(){
   renderPinSet(); $('viewSet').classList.remove('hide');
 };
 
+/* ===================== copia di sicurezza sul dispositivo =====================
+   Una chiusura o un conteggio resta anche qui finché il database non conferma.
+   Senza internet la risposta può arrivare molto dopo: se è un no, lo si dice.    */
+function attesa(v){
+  try{
+    if(v) localStorage.setItem('quadra:attesa',JSON.stringify(v.slice(-20)));
+    var a=JSON.parse(localStorage.getItem('quadra:attesa')); return Array.isArray(a)?a:[];
+  }catch(e){ return []; }
+}
+function salvaSicuro(id,v){
+  attesa(attesa().filter(function(x){ return x.id!==id; }).concat([{id:id, v:v, t:Date.now()}]));
+  var w=store.set(id,v);
+  w.then(function(ok){ if(ok) attesaTogli(id,v); else attesaSegna(id,v); });
+  return w;
+}
+function attesaTogli(id,v){ attesa(attesa().filter(function(x){ return !(x.id===id && x.v===v); })); attesaMostra(); }
+function attesaSegna(id,v){ attesa(attesa().map(function(x){ if(x.id===id && x.v===v) x.ko=true; return x; })); attesaMostra(); }
+var attesaOccupato=false;
+async function attesaControlla(){
+  if(attesaOccupato || isCapo || !fbAuth.currentUser || !attesa().length) return;
+  attesaOccupato=true;
+  try{
+    var l=attesa();
+    for(var i=0;i<l.length;i++){
+      var x=l[i], d=await withTimeout(getDocFromServer(doc(fbDb,'kv',x.id)).catch(function(){ return null; }),8000,null);
+      if(!d) break;                                                   /* senza rete: si guarda più tardi */
+      if(d.metadata && d.metadata.hasPendingWrites) continue;         /* è ancora in partenza */
+      var v=d.exists() ? d.data().v : null, c=null; try{ c=JSON.parse(v); }catch(e){}
+      /* arrivata, o già corretta dopo: la copia non serve più */
+      var sue=0; try{ sue=num(JSON.parse(x.v).ts); }catch(e){}
+      var dopo=c && Array.isArray(c.prima) && c.prima.some(function(p){ return Math.round(num(p.ts))===Math.round(sue); });
+      if(v===x.v || dopo || (c && c.riaperto && Math.round(num(c.ts))===Math.round(sue))) attesaTogli(x.id,x.v);
+      else if(Date.now()-x.t>20000) attesaSegna(x.id,x.v);
+    }
+  } finally { attesaOccupato=false; }
+}
+function attesaMostra(){
+  var x=attesa().filter(function(y){ return y.ko && ripTipo(y.id); })[0];
+  $('attB').classList.toggle('hide',!x || isCapo); if(!x) return;
+  $('attTxt').textContent='⚠️ '+ripNome(x.id)+': il database non l\'ha ricevuta. I numeri sono al sicuro qui.';
+}
+function attesaPrima(){ return attesa().filter(function(y){ return y.ko; })[0]; }
+$('attRip').onclick=async function(){
+  var x=attesaPrima(); if(!x) return;
+  $('attRip').disabled=true; $('attTxt').textContent='Riprovo…';
+  try{
+    var ok=await withTimeout(store.set(x.id,x.v),10000,null);
+    if(ok){ attesaTogli(x.id,x.v); kvCacheAt=0; if(!locked && docId(key(cassa,date,turno))===x.id){ delete drafts[curKey]; curKey=null; load(); } return; }
+    attesaMostra(); if(ok===null) $('attTxt').textContent+=' Ancora senza rete: riprova tra poco.';
+    else $('attTxt').textContent+=' Rifiutata di nuovo: avvisa il titolare e premi Vedi i numeri.';
+  } finally { $('attRip').disabled=false; }
+};
+$('attVedi').onclick=function(){ var x=attesaPrima(); if(x){ var e=ripJ(x.v)||{}; alert(ripNome(x.id)+'\n\nContato '+eur(num(e.contatoTot!==undefined?e.contatoTot:e.contato))+
+  (e.corr!==undefined?'\nCorrispettivi '+eur(e.corr)+'\nPOS '+eur(e.pos)+'\nAltri '+eur(e.altri)+'\nUscite '+eur(e.uTot):'')+
+  (typeof e.diff==='number'?'\nDifferenza '+(Math.abs(e.diff)<0.005?'nessuna':sgn(e.diff)):'')+(e.nota?'\nNota: '+e.nota:'')+(e.by?'\nSalvata da '+String(e.by).split('@')[0]:'')); } };
+$('attVia').onclick=async function(){
+  var x=attesaPrima(); if(!x) return;
+  if(!(await requirePin('Togli l\'avviso','La copia su questo PC si cancella: serve il PIN del titolare'))) return;
+  attesaTogli(x.id,x.v);
+};
+window.addEventListener('online',function(){ setTimeout(attesaControlla,20000); });
+setInterval(attesaControlla,300000);
+
+/* ===================== firma degli operatori =====================
+   Chi salva sceglie il suo nome e mette il suo PIN. Il PIN lo controlla il
+   worker, che firma il contenuto: se poi qualcuno lo cambia, la firma non torna.
+   Senza internet si salva lo stesso, ma resta scritto che non è verificata. */
+var opAt=0;
+function opSalvati(v){
+  try{
+    if(v) localStorage.setItem('quadra:operatori',JSON.stringify(v));
+    var a=JSON.parse(localStorage.getItem('quadra:operatori'));
+    return Array.isArray(a) ? a.filter(function(o){ return o && typeof o.id==='string' && typeof o.nome==='string'; }) : [];
+  }catch(e){ return v||[]; }
+}
+function firmaServe(){ return !isCapo && opSalvati().length>0; }
+async function opLeggi(ms){
+  if(isCapo || !fbAuth.currentUser) return;
+  var r=await withTimeout(ntfChiedi('/operatori/elenco'),ms||4000,null);
+  if(r && r.stato===200 && Array.isArray(r.j.operatori)){
+    opAt=Date.now(); opSalvati(r.j.operatori.filter(function(o){ return o.attivo; }).map(function(o){ return {id:o.id, nome:o.nome}; }));
+    return r.j.operatori;
+  }
+}
+/* il contenuto firmato: tutto, tranne quello che Quadra aggiunge dopo */
+function firmaTesto(p){ var x=clone(p); delete x.firma; delete x.prima; delete x.riaperto; return JSON.stringify(x); }
+var firScelto=null, firFine=null, firOccupato=false;
+function firDisegna(){
+  var ops=opSalvati(), box=$('firNomi'); box.innerHTML='';
+  if(!ops.some(function(o){ return o.id===firScelto; })) firScelto=null;
+  ops.forEach(function(o){
+    var b=document.createElement('button'); b.type='button'; b.textContent=o.nome; b.className=o.id===firScelto?'on':'';
+    b.onclick=function(){ if(firOccupato) return; firScelto=o.id; $('firIn').value=''; $('firErr').textContent=''; $('firSenza').classList.add('hide'); firDisegna(); $('firIn').focus(); };
+    box.appendChild(b);
+  });
+  $('firIn').disabled=!firScelto; $('firOk').disabled=!firScelto || firOccupato;
+}
+/* torna false se si annulla; altrimenti p ha nome e firma */
+async function firmaChiedi(id,p){
+  if(firFine) return false;
+  if(Date.now()-opAt>300000) await opLeggi(3000);
+  if(!firmaServe()) return true;
+  firScelto=null; firOccupato=false; $('firIn').value=''; $('firErr').textContent=''; $('firSenza').classList.add('hide');
+  firDisegna(); $('firBox').classList.remove('hide');
+  var ok=await new Promise(function(fine){
+    firFine=fine;
+    firMetti=async function(senza){
+      var o=opSalvati().filter(function(x){ return x.id===firScelto; })[0]; if(!o || firOccupato) return;
+      var x=clone(p); x.conto=p.conto||p.by; x.by=o.nome;
+      if(senza){ p.conto=x.conto; p.by=o.nome+' (firma non verificata)'; p.firma={op:o.id, nome:o.nome, nonVerificata:true}; fine(true); return; }
+      var v=$('firIn').value.trim(); $('firIn').value='';
+      if(!/^\d{4,6}$/.test(v)){ $('firErr').textContent='Metti il tuo PIN.'; $('firIn').focus(); return; }
+      firOccupato=true; firDisegna(); $('firErr').textContent='Controllo…';
+      var r=await ntfChiedi('/firma/metti',{op:o.id, nome:o.nome, pin:v, doc:id, impronta:await sha256(firmaTesto(x))});
+      firOccupato=false; if(firFine!==fine) return;
+      if(r.stato===200 && r.j.firma){ p.conto=x.conto; p.by=o.nome; p.firma=r.j.firma; fine(true); return; }
+      if(r.stato===429) $('firErr').textContent='Troppi errori per '+o.nome+'. Riprova tra '+pinAttesa(r.j.attesa)+'.';
+      else if(r.j.errato) $('firErr').textContent='PIN errato.';
+      else if(r.stato===409){ await opLeggi(4000); $('firErr').textContent='L\'elenco è cambiato: scegli di nuovo il nome.'; if(!firmaServe()){ fine(true); return; } }
+      else { $('firErr').textContent='Non riesco a verificare: serve internet.'; $('firSenza').classList.remove('hide'); }
+      firDisegna(); if(firScelto) $('firIn').focus();
+    };
+  });
+  firFine=null; firMetti=null; $('firIn').value=''; $('firBox').classList.add('hide');
+  return ok;
+}
+var firMetti=null;
+function firAnnulla(){ if(firFine && !firOccupato) firFine(false); }
+$('firOk').onclick=function(){ if(firMetti) firMetti(false); };
+$('firSenza').onclick=function(){ if(firMetti) firMetti(true); };
+$('firX').onclick=firAnnulla;
+$('firIn').oninput=function(){ $('firIn').value=$('firIn').value.replace(/\D/g,''); };
+$('firIn').onkeydown=function(e){ if(e.key==='Enter') $('firOk').click(); };
+
+/* dice se la firma di un check salvato è vera: lo sa solo il worker */
+var firEsiti={};
+async function firmaMostra(id,e){
+  if(!e || e.skipped || (!e.firma && !firmaServe())) return;
+  var k=id+'|'+await sha256(JSON.stringify(e));
+  if(firEsiti[k]===undefined){
+    firEsiti[k]=null;
+    var r=await ntfChiedi('/firma/controlla',{doc:id, impronta:await sha256(firmaTesto(e)), firma:e.firma||null, by:String(e.by||''), ts:num(e.ts)});
+    if(r.stato===200) firEsiti[k]=r.j.esito; else { delete firEsiti[k]; return; }
+  }
+  var x={valida:['✓ firma verificata',''], falsa:['⚠️ firma non valida','ko'], assente:['⚠️ senza firma','ko'], nonverificata:['⚠️ firma non verificata','ko']}[firEsiti[k]];
+  if(!x || (firEsiti[k]==='nonverificata' && /non verificata/.test(e.by))) return;
+  Array.prototype.forEach.call(document.querySelectorAll('.firmab[data-f="'+id+'"]'),function(s){ s.textContent=' · '+x[0]; s.className='firmab '+x[1]; });
+}
+function firmaPosto(id){ return '<span class="firmab" data-f="'+esc(id)+'"></span>'; }
+
+/* ---- nomi e PIN: solo dal telefono del proprietario ---- */
+async function opApri(){
+  if(!isProprietario) return;
+  $('viewSet').classList.add('hide');
+  if(!(await requirePin('Operatori','Serve il PIN del titolare'))){ $('viewSet').classList.remove('hide'); return; }
+  $('opNome').value=''; $('opPin').value=''; $('opMsg').textContent=''; $('opLista').innerHTML=''; $('opSheet').classList.remove('hide');
+  await opDisegna();
+}
+async function opDisegna(){
+  var l=await opLeggi(6000), box=$('opLista');
+  if(!l){ $('opMsg').textContent='Non riesco a leggere l\'elenco: serve internet, e il worker aggiornato.'; return; }
+  box.innerHTML=l.length?'':'<div class="vsd">Nessun nome. Finché non ne aggiungi uno, si salva come adesso.</div>';
+  l.sort(function(a,b){ return (b.attivo-a.attivo) || a.nome.localeCompare(b.nome); }).forEach(function(o){
+    var r=document.createElement('div'); r.className='oprow'+(o.attivo?'':' off');
+    var s=document.createElement('span'); s.textContent=o.nome+(o.attivo?'':' · disattivato'); r.appendChild(s);
+    if(o.attivo){
+      var p=document.createElement('button'); p.type='button'; p.textContent='Nuovo PIN';
+      p.onclick=async function(){ var v=await askNewPin(); if(v) opSalva({id:o.id, pin:v},'PIN di '+o.nome+' cambiato.'); }; r.appendChild(p);
+    }
+    var a=document.createElement('button'); a.type='button'; a.textContent=o.attivo?'Disattiva':'Riattiva';
+    a.onclick=function(){ if(o.attivo && !confirm('Disattivare '+o.nome+'? Non potrà più firmare. Le sue chiusure restano.')) return; opSalva({id:o.id, attivo:!o.attivo},o.nome+(o.attivo?' disattivato.':' riattivato.')); };
+    r.appendChild(a); box.appendChild(r);
+  });
+}
+async function opSalva(d,fatto){
+  $('opMsg').textContent='Salvo…';
+  var r=await ntfChiedi('/operatori/salva',d);
+  if(r.stato!==200){ $('opMsg').textContent=r.j.motivo||'Non riuscito: serve internet. Riprova.'; return false; }
+  await opDisegna(); $('opMsg').textContent=fatto; return true;
+}
+$('opApri').onclick=opApri;
+$('opX').onclick=function(){ $('opSheet').classList.add('hide'); $('opLista').innerHTML=''; $('opPin').value=''; };
+$('opPin').oninput=function(){ $('opPin').value=$('opPin').value.replace(/\D/g,''); };
+$('opOk').onclick=async function(){
+  var n=$('opNome').value.trim(), v=$('opPin').value;
+  if(!n){ $('opMsg').textContent='Scrivi il nome.'; return; }
+  if(!/^\d{4,6}$/.test(v)){ $('opMsg').textContent='Il PIN deve avere da 4 a 6 cifre.'; return; }
+  $('opOk').disabled=true;
+  try{ if(await opSalva({nome:n, pin:v},n+' aggiunto.')){ $('opNome').value=''; $('opPin').value=''; } } finally{ $('opOk').disabled=false; }
+};
+document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='hidden' && !$('opSheet').classList.contains('hide')) $('opX').click(); });
+
 /* ===================== impostazioni vista ===================== */
 function renderViewSet(){
   Array.prototype.forEach.call(document.querySelectorAll('#vsMode button'),
@@ -3889,6 +4303,7 @@ function renderViewSet(){
     : 'Tutto su una schermata. Più veloce quando si conosce il flusso.';
 }
 $('viewBtn').onclick=async function(){
+  $('pinMsg').textContent='';
   renderViewSet(); await loadPin(); renderPinSet(); renderDevSet(); renderBarSet(); renderTagliSet(); renderMoneteSet(); renderChiusoSet(); renderSoglia(); $('viewSet').classList.remove('hide');
 };
 $('vsClose').onclick=function(){ $('viewSet').classList.add('hide'); };
@@ -3924,7 +4339,7 @@ function openConfirm(){
 $('save').onclick=async function(){
   if(locked || caricando || satInCorso || $('save').disabled) return;
   if(!(await satRiletturaSera())) return;
-  openConfirm();
+  openConfirm(); if(Date.now()-opAt>60000) opLeggi();
 };
 $('csNo').onclick=function(){ $('confirmSave').classList.add('hide'); };
 $('csYes').onclick=async function(){ $('confirmSave').classList.add('hide'); await doSave(); };
@@ -4263,9 +4678,10 @@ function renderSoglia(){
 $('soSalva').onclick=async function(){
   var v=num($('fSoglia').value);
   if(isStaff || $('fSoglia').value==='' || v<0 || v===soglia) return;
-  if(!(await requirePin('Soglia','Serve il PIN del titolare'))){ renderSoglia(); return; }
-  soglia=v;
+  if(!(await requirePin('Soglia','Serve il PIN del titolare','impostazioni'))){ renderSoglia(); return; }
+  var sogliaPrima=soglia; soglia=v;
   var ok=await withTimeout(store.set('soglia',String(v)),4000,true);
+  if(!ok) soglia=sogliaPrima;
   renderSoglia(); recalc();
   $('soMsg').textContent = ok ? 'Soglia salvata: € '+v+'.' : 'Salvataggio non riuscito: riprova.';
 };
@@ -4278,7 +4694,7 @@ function disarmaWipe(testo){
   $('wipeMsg').textContent=testo||WIPE_TXT;
 }
 $('wipe').onclick=async function(){
-  if(isStaff) return;
+  if(!isProprietario) return;
   if(!wipeArmato){
     await loadPin();
     /* senza un PIN letto (mai impostato, o rete assente) non si cancella niente */
@@ -4354,7 +4770,7 @@ function watchCurrent(){
   liveDoc = onSnapshot(doc(fbDb,'kv',id), function(d){
     if(!d.exists()) docVivo=null;
     else if(!d.metadata.hasPendingWrites) docVivo={id:id, v:d.data().v};
-    if(d.exists() && locked && !d.metadata.hasPendingWrites) load();
+    if(d.exists() && locked && !sbloccoInCorso && !d.metadata.hasPendingWrites) load();
   }, function(){});
 }
 
@@ -4424,7 +4840,10 @@ function guidaVoci(){
     sera.push(aRichiesta()?'Rileggi gli incassi di tutto il giorno':'Controlla gli incassi di tutto il giorno','Segna le spese, se ce ne sono');
   }
   pranzo.push('Premi Salva check');
+  var fir='Scegli il tuo nome e metti il tuo PIN';
+  if(firmaServe()) pranzo.push(fir);
   sera.push('Togli quello che dice Preleva','Fondo basso? Premi Proponi i tagli','Premi Salva check');
+  if(firmaServe()){ sera.push(fir); blocco.push(fir); }
   var salva=['Pranzo? Si salva dalle 17:30','Sera: manca il pranzo? Salva prima quello'];
   if(capo && bar) salva.push('Manca il bar? Salva prima il bar');
   if(capo) salva.push('Differenza rossa? Scrivi una nota','Corrispettivi vuoti? Scrivi il numero, anche 0');
@@ -4437,7 +4856,7 @@ function guidaVoci(){
   v.push({k:'s',w:'Sera',t:'Chiudi la giornata',p:sera,n:capo?'POS e Satispay dopo mezzanotte sono di stasera':''});
   v.push({g:'Quando serve',k:'t',t:'Mancia col POS',p:['Premi ＋ Mancia POS','Scrivi solo l\'importo'],n:capo?'Se la dai in contanti dal cassetto, segna anche l\'uscita':'Resta nello storico mance'});
   if(capo) v.push({k:'u',t:'Spesa o acconto',p:['Spesa: ＋ Uscita e scrivi per cosa','Anticipo: ＋ Acconto, serve il PIN. Non tocca la cassa'],n:'Segnale tutte, anche di pochi euro'});
-  v.push({k:'r',t:'Soldi dalla riserva',p:['Premi ＋ Riserva in alto','Scrivi quanto metti nel cassetto','Serve il PIN del titolare'],n:'Quadra li conta nel contante atteso'});
+  v.push({k:'r',t:'Soldi dalla riserva',p:['Premi ＋ Riserva in alto','Serve il PIN del titolare','Scrivi quanto metti nel cassetto'],n:'Quadra li conta nel contante atteso'});
   v.push({g:'Qualcosa non va?',k:'x',t:'Non mi fa salvare',p:salva,n:''});
   if(capo) v.push({k:'y',t:'I conti non tornano',p:['Riconta i soldi','Hai segnato tutte le spese?','Mance date dal cassetto segnate come uscita?','Controlla gli orari dopo mezzanotte'],n:'Ancora niente? Scrivilo nella nota'});
   v.push({k:'z',t:'Ho sbagliato',p:['Premi Sblocca: serve il PIN del titolare','Correggi','Premi Salva check'],n:'Resta registrata anche la versione di prima'});
@@ -4608,12 +5027,12 @@ function hostBlock(v){ try{ if(window.quadraHost && window.quadraHost.block) win
 /* con il blocco a schermo la pagina dietro è spenta: né dito né tastiera la raggiungono */
 function spegniDietro(v){
   Array.prototype.forEach.call(document.body.children,function(el){
-    if(el.id!=='apr' && el.id!=='pinBox') el.inert=v;
+    if(el.id!=='apr' && el.id!=='pinBox' && el.id!=='firBox') el.inert=v;
   });
 }
 document.addEventListener('focusin',function(e){
   if($('apr').classList.contains('hide') || !e.target.closest) return;
-  if(!e.target.closest('#apr,#pinBox')) e.target.blur();
+  if(!e.target.closest('#apr,#pinBox,#firBox')) e.target.blur();
 });
 function hideApr(){
   spegniDietro(false);
@@ -4901,7 +5320,7 @@ async function aprSave(skipped){
       $('aprErr').textContent='Il PIN del titolare non è impostato: per proseguire conta il contante.';
       return;
     }
-    var ok=await requirePin('Sblocco del titolare','Inserisci il PIN del titolare');
+    var ok=await requirePin('Sblocco del titolare','Inserisci il PIN del titolare','salto');
     if(!ok) return;
     p={skipped:true, by:me, ts:adessoMs()};
     if(aprPrimo) p.primo=aprPrimo;
@@ -4914,11 +5333,16 @@ async function aprSave(skipped){
        rows:r.rows, big:r.big, nota:nota, by:me, ts:adessoMs()};
     entry={c:c,d:d,t:kind,diff:r.diff,contato:r.tot,by:me};
     if(ricontato(r.tot)){ p.primo=aprPrimo; entry.ric=true; }
+    p=clone(p); aprSaving=true; $('aprNext').disabled=true;
+    var firmato=false;
+    try{ firmato=await firmaChiedi(docId(key(c,d,kind)),p); } finally { aprSaving=false; }
+    if(!firmato || aprCassa!==c || aprDay!==d || aprKind!==kind){ if(aprCassa) renderApr(); return; }
+    entry.by=p.by;
   }
   aprSaving=true; $('aprNext').disabled=true; $('aprErr').textContent='Salvataggio…';
   /* senza rete Firestore tiene la scrittura in locale e la invia dopo:
      non si resta bloccati ad aspettare la conferma del server */
-  var okW=await withTimeout(store.set(key(c,d,kind),JSON.stringify(p)),4000,true);
+  var okW=await withTimeout(salvaSicuro(docId(key(c,d,kind)),JSON.stringify(p)),4000,true);
   if(okW===false){
     aprSaving=false; $('aprErr').textContent='Salvataggio non riuscito. Riprova.'; renderApr(); return;
   }
@@ -4943,7 +5367,8 @@ async function openAprDet(h){
     b+='<div class="aprbig">Conteggio saltato con il PIN del titolare.</div>';
     b+='<div class="row"><span class="k">Sbloccato da</span><span class="v">'+(who||'—')+' · '+when+'</span></div>';
   } else {
-    b+='<div class="row"><span class="k">Contato da</span><span class="v">'+(who||'—')+' · '+when+'</span></div>';
+    b+='<div class="row"><span class="k">Contato da</span><span class="v">'+(who||'—')+' · '+when+firmaPosto(docId(key(h.c,h.d,h.t)))+'</span></div>';
+    setTimeout(function(){ firmaMostra(docId(key(h.c,h.d,h.t)),e); },0);
     if(e.ref!==null && e.ref!==undefined){
       var ok=Math.abs(e.diff)<0.005;
       b+=rifRow(h.t,{ris:e.ris,ref:e.ref,refDate:e.refDate,refSrc:e.refSrc||'fondo',refTs:e.refTs,refBy:e.refBy});
@@ -5025,11 +5450,12 @@ Array.prototype.forEach.call(document.querySelectorAll('#vsBarSeg button'),funct
   b.onclick=async function(){
     var on=b.dataset.v==='si';
     if(isStaff || on===barInUso) return;
-    if(!(await requirePin('Cassa bar','Serve il PIN del titolare'))) return;
+    if(!(await requirePin('Cassa bar','Serve il PIN del titolare','impostazioni'))) return;
     applicaBar(on);
-    await withTimeout(store.set('barinuso',JSON.stringify({on:on})),4000,true);
+    if(!(await withTimeout(store.set('barinuso',JSON.stringify({on:on})),4000,true))){ applicaBar(!on); impRifiutata(); }
   };
 });
+function impRifiutata(){ alert('Non salvato: rimetti il PIN e riprova.'); }
 function applicaBar(on){
   if(on===barInUso) return;
   barInUso=on;
@@ -5052,12 +5478,13 @@ function renderTagliSet(){
     b.setAttribute('aria-pressed',attivo(v)?'true':'false');
     b.onclick=async function(){
       if(isStaff) return;
-      if(!(await requirePin('Tagli da contare','Serve il PIN del titolare'))) return;
+      if(!(await requirePin('Tagli da contare','Serve il PIN del titolare','impostazioni'))) return;
       var nuovi=spenti.slice(), i=nuovi.indexOf(v);
       if(i>=0) nuovi.splice(i,1); else nuovi.push(v);
       if(nuovi.length>=ALL.length) return;          /* almeno un taglio deve restare */
+      var tagliPrima=spenti.slice();
       applicaTagli(nuovi);
-      await withTimeout(store.set('tagli',JSON.stringify({off:nuovi})),4000,true);
+      if(!(await withTimeout(store.set('tagli',JSON.stringify({off:nuovi})),4000,true))){ applicaTagli(tagliPrima); impRifiutata(); }
     };
     box.appendChild(b);
   });
@@ -5095,9 +5522,9 @@ Array.prototype.forEach.call(document.querySelectorAll('#vsMoneteSeg button'),fu
   b.onclick=async function(){
     var on=b.dataset.v==='euro';
     if(isStaff || on===inEuro) return;
-    if(!(await requirePin('Monete','Serve il PIN del titolare'))) return;
+    if(!(await requirePin('Monete','Serve il PIN del titolare','impostazioni'))) return;
     applicaMonete(on);
-    await withTimeout(store.set('monete',JSON.stringify({euro:on})),4000,true);
+    if(!(await withTimeout(store.set('monete',JSON.stringify({euro:on})),4000,true))){ applicaMonete(!on); impRifiutata(); }
   };
 });
 
@@ -5142,7 +5569,7 @@ function renderChiusoSet(){
 $('chiusoBtn').onclick=async function(){
   if(isStaff) return;
   var d=date, si=!chiuso(d);
-  if(!(await requirePin('Giorno di chiusura','Serve il PIN del titolare'))) return;
+  if(!(await requirePin('Giorno di chiusura','Serve il PIN del titolare','impostazioni'))) return;
   var err=await segnaChiuso(d,si);
   if(err) $('chiusoMsg').textContent=err; else renderChiusoSet();
 };
@@ -5152,7 +5579,7 @@ $('aprChiuso').onclick=async function(){
   await loadPin();
   if(pinErr){ $('aprErr').textContent=PIN_KO; return; }
   if(!pinData){ $('aprErr').textContent='Il PIN del titolare non è impostato.'; return; }
-  if(!(await requirePin('Giorno di chiusura','Inserisci il PIN del titolare'))) return;
+  if(!(await requirePin('Giorno di chiusura','Inserisci il PIN del titolare','impostazioni'))) return;
   $('aprErr').textContent='Salvataggio…';
   $('aprErr').textContent=await segnaChiuso(d,true);
 };
@@ -5244,7 +5671,7 @@ $('manOk').onclick=async function(){
 async function annullaMancia(m){
   if(!m || m.void) return;
   if(!confirm('Annullare la mancia di '+eur(num(m.imp))+' delle '+hhmm(m.ts)+'?')) return;
-  if(!(await requirePin('Annulla mancia','Serve il PIN del titolare'))) return;
+  if(!(await requirePin('Annulla mancia','Serve il PIN del titolare','mancia'))) return;
   var me=fbAuth.currentUser?(fbAuth.currentUser.email||''):'';
   var n={imp:m.imp, ts:m.ts, by:m.by, 'void':true, voidBy:me, voidTs:adessoMs()};
   var ok=await withTimeout(store.set(m.id,JSON.stringify(n)),4000,true);
@@ -5662,7 +6089,7 @@ function dbDisegna(){
      '</strong><button type="button" data-a="dopo" aria-label="Periodo successivo"'+(avanti?'':' disabled')+'>›</button></div>';
   if(db.cache) h+='<div class="dbav">Senza rete: vedi i dati già sul dispositivo, possono essere incompleti.</div>';
   if(archErrore) h+='<div class="dbav">'+esc(archErrore)+'</div>';
-  if(!primo){ $('dbBody').innerHTML=h+'<div class="dbc">In archivio non c\'è ancora nessuna giornata.</div>'; return; }
+  if(!primo){ $('dbBody').innerHTML=h+'<div class="dbc">In archivio non c\'è ancora nessuna giornata.'+ripTasto()+'</div>'; return; }
 
   h+='<div class="dbc"><div class="dbs">Incasso '+(R.anno?'dell\'anno':'del mese')+'</div><div class="dbbig" id="dbInc">'+dbTondo(R.incasso)+'</div>'+
      '<div class="dbconf '+(R.confronto.s>0?'su':R.confronto.s<0?'giu':'')+'">'+R.confronto.t+'</div>'+
@@ -5734,7 +6161,7 @@ function dbDisegna(){
   var av=dbCopiaTesto();
   h+='<div class="dbc"><h3>File da scaricare</h3>'+(av?'<div class="dbav">'+av+'</div>':'')+
      '<button type="button" class="dbfile" data-a="excel">Excel di '+dbNomeMese(db.ym)+' per il commercialista</button>'+
-     '<button type="button" class="dbfile" data-a="copia">Copia completa di tutti i dati</button><div class="dbs" id="dbMsg"></div></div>';
+     '<button type="button" class="dbfile" data-a="copia">Copia completa di tutti i dati</button>'+ripTasto()+'<div class="dbs" id="dbMsg"></div></div>';
   h+='</div>';
   $('dbBody').innerHTML=h;
 }
@@ -5890,6 +6317,7 @@ $('dbBody').onclick=function(ev){
   if(a==='esci'){ dbChiudi(); return; }
   if(a==='excel'){ dbExcel(); return; }
   if(a==='copia'){ dbCopia(); return; }
+  if(a==='ripristina'){ $('ripFile').value=''; $('ripFile').click(); return; }
   var vai=false;
   if(a==='mese' || a==='anno'){ db.vista=a; db.giorno=null; }
   else if(a==='prima' || a==='dopo'){ db.ym=dbAltroMese(db.ym,(a==='prima'?-1:1)*(db.vista==='anno'?12:1)); db.giorno=null;
@@ -5902,6 +6330,266 @@ $('dbBody').onclick=function(ev){
   if(vai && $('dbDet')) $('dbDet').scrollIntoView({behavior:'smooth',block:'nearest'});
 };
 
+/* ===================== ripristino dalla copia =====================
+   Legge il file di "Copia completa", lo confronta col database e rimette
+   solo quello che manca. Quello che è diverso resta com'è, a meno che il
+   titolare non lo scelga. Non cancella niente e non tocca il PIN.
+   Solo dal telefono del titolare (dispositivo senza cassa).            */
+var RIP_G='\\d{4}-\\d{2}-\\d{2}';
+var RIP_TIPI=[
+  {k:'chiusura',  uno:'chiusura', piu:'chiusure', r:new RegExp('^chk_(principale|bar)_('+RIP_G+')_(pranzo|sera)$')},
+  {k:'conteggio', uno:'conteggio delle 10:30 o 17:45', piu:'conteggi delle 10:30 o 17:45', r:new RegExp('^chk_(principale|bar)_('+RIP_G+')_(apertura|pomeriggio)$')},
+  {k:'primo',     uno:'primo conteggio', piu:'primi conteggi', r:new RegExp('^primo_(principale|bar)_('+RIP_G+')_(apertura|pomeriggio)$')},
+  {k:'versione',  uno:'versione precedente', piu:'versioni precedenti', r:new RegExp('^ver_chk_(principale|bar)_('+RIP_G+')_(pranzo|sera|apertura|pomeriggio)_\\d+$')},
+  {k:'mancia',    uno:'mancia', piu:'mance', r:new RegExp('^mancia_('+RIP_G+')_[\\w-]+$')},
+  {k:'riserva',   uno:'aggiunta dalla riserva', piu:'aggiunte dalla riserva', r:RIS_ID},
+  {k:'fondo',     uno:'fondo cassa', piu:'fondi cassa', r:/^fondo_(principale|bar)$/},
+  {k:'imp',       uno:'impostazione', piu:'impostazioni', r:/^(soglia|tagli|monete|barinuso|chiusi|dipendenti)$/}
+];
+var RIP_IMP={soglia:'Soglia della nota', tagli:'Tagli da contare', monete:'Monete in euro', barinuso:'Cassa bar in uso',
+  chiusi:'Giorni senza lavoro', dipendenti:'Elenco del personale'};
+/* si rifanno da soli, o non devono tornare indietro */
+var RIP_SALTA=/^(pin|orologio|backup_ultimo|persone_recupero|hist|satdopo_.*)$/;
+var rip=null, ripOccupato=false, ripFermoT=null;
+
+function ripPuo(){ return !isStaff && !isCapo && !!fbAuth.currentUser && getDevice()==='none'; }
+function ripTasto(){ return ripPuo() ? '<button type="button" class="dbfile" data-a="ripristina">Ripristina da una copia</button>' : ''; }
+function ripOggetto(x){ return !!x && typeof x==='object' && !Array.isArray(x); }
+function ripTipo(id){ return RIP_TIPI.filter(function(t){ return t.r.test(id); })[0]||null; }
+function ripJ(v){ try{ return JSON.parse(v); }catch(e){ return undefined; } }
+function ripValido(tipo,v){
+  if(typeof v!=='string') return false;
+  if(tipo.k==='imp') return ripJ(v)!==undefined;
+  return ripOggetto(ripJ(v));
+}
+/* controlla il file: resta solo quello che Quadra sa di aver scritto */
+function ripLeggiFile(testo){
+  var f=ripJ(testo);
+  if(!ripOggetto(f) || f.app!=='Quadra' || !ripOggetto(f.kv)) return null;
+  var out={quando:f.quando, kv:{}, archivio:{}, versioni:{}, hist:[], scartati:0};
+  Object.keys(f.kv).forEach(function(id){
+    var d=f.kv[id];
+    if(id==='hist'){ try{ out.hist=leggiHist(d.v); }catch(e){} return; }
+    if(RIP_SALTA.test(id)) return;
+    var t=ripTipo(id);
+    if(!t || !ripOggetto(d) || !ripValido(t,d.v)){ out.scartati++; return; }
+    out.kv[id]={v:d.v, ts:typeof d.ts==='number'?d.ts:0, by:typeof d.by==='string'?d.by.slice(0,120):''};
+  });
+  var g=new RegExp('^'+RIP_G+'$');
+  if(ripOggetto(f.archivio)) Object.keys(f.archivio).forEach(function(d){
+    var x=f.archivio[d];
+    if(g.test(d) && ripOggetto(x) && x.giorno===d) out.archivio[d]=x; else out.scartati++;
+  });
+  if(ripOggetto(f.versioni)) Object.keys(f.versioni).forEach(function(d){
+    if(!g.test(d) || !ripOggetto(f.versioni[d])){ out.scartati++; return; }
+    Object.keys(f.versioni[d]).forEach(function(v){
+      var x=f.versioni[d][v];
+      if(/^\d+$/.test(v) && ripOggetto(x) && x.giorno===d) (out.versioni[d]=out.versioni[d]||{})[v]=x; else out.scartati++;
+    });
+  });
+  return out;
+}
+/* il riassunto delle correzioni (prima) non conta: cambia proprio perché si ripristina */
+function ripUguali(tipo,a,b){
+  if(a===b) return true;
+  if(tipo.k!=='chiusura' && tipo.k!=='conteggio') return false;
+  var x=ripJ(a), y=ripJ(b); if(!ripOggetto(x) || !ripOggetto(y)) return false;
+  delete x.prima; delete y.prima;
+  return JSON.stringify(x)===JSON.stringify(y);
+}
+/* sempre dal server: con i soli dati del telefono sembrerebbe mancare quello che c'è */
+async function ripConfronta(f){
+  var ora={}, c={mancano:[], diversi:[], archivio:[], versioni:[], ora:ora, hist:null};
+  (await aLeggi(query(collection(fbDb,'kv'), orderBy('__name__')))).forEach(function(x){ ora[x.id]=x.d; });
+  Object.keys(f.kv).sort().reverse().forEach(function(id){
+    var t=ripTipo(id);
+    if(!ora[id]){ c.mancano.push(id); return; }
+    if(t.k==='versione' || t.k==='fondo') return;      /* il fondo cambia ogni sera: vale quello di adesso */
+    if(!ripUguali(t,ora[id].v,f.kv[id].v)) c.diversi.push(id);
+  });
+  try{ if(ora.hist) c.hist=leggiHist(ora.hist.v); }catch(e){}
+  c.storico=ripStorico(f,c,[]).nuove;
+  var arc={};
+  (await aLeggi(query(collection(fbDb,'archivio'), orderBy('__name__')))).forEach(function(x){ arc[x.id]=1; });
+  c.archivio=Object.keys(f.archivio).filter(function(d){ return !arc[d]; }).sort();
+  var gg=Object.keys(f.versioni);
+  for(var i=0;i<gg.length;i+=25) await Promise.all(gg.slice(i,i+25).map(async function(d){
+    var gia={}; (await aLeggiTutto(collection(fbDb,'archivio',d,'versioni'))).forEach(function(x){ gia[x.id]=1; });
+    Object.keys(f.versioni[d]).forEach(function(v){ if(!gia[v]) c.versioni.push([d,v]); });
+  }));
+  return c;
+}
+/* l'elenco "Ultimi check" è un documento solo: si completa, non si sostituisce */
+function ripStorico(f,c,scelti){
+  var K=function(h){ return 'chk_'+h.c+'_'+h.d+'_'+h.t; }, copia={}, gia={}, lista=(c.hist||[]).slice(), nuove=0;
+  f.hist.forEach(function(h){ copia[K(h)]=h; });
+  if(scelti.length) lista=lista.filter(function(h){ return scelti.indexOf(K(h))<0; });
+  lista.forEach(function(h){ gia[K(h)]=1; });
+  var ids=c.mancano.concat(scelti);
+  if(c.hist) Object.keys(copia).forEach(function(id){ if(c.ora[id]) ids.push(id); });
+  else ids=ids.concat(Object.keys(c.ora));             /* elenco perso: si rifà da tutti i check */
+  ids.forEach(function(id){
+    var m=id.match(/^chk_(principale|bar)_(\d{4}-\d{2}-\d{2})_(pranzo|sera|apertura|pomeriggio)$/);
+    if(!m || gia[id]) return;
+    var dalFile=c.mancano.indexOf(id)>=0 || scelti.indexOf(id)>=0;
+    var e=ripJ((dalFile ? f.kv[id] : c.ora[id]).v); if(!ripOggetto(e)) return;
+    var h=copia[id] || {c:m[1], d:m[2], t:m[3], diff:typeof e.diff==='number'?e.diff:null,
+      contato:e.skipped?null:(typeof e.contatoTot==='number'?e.contatoTot:num(e.contato)), by:typeof e.by==='string'?e.by:''};
+    h=Object.assign({},h); delete h.aperto;
+    if(e.skipped) h.skip=true;
+    if(e.riaperto) h.aperto=true;
+    gia[id]=1; lista.push(h); nuove++;
+  });
+  lista.sort(function(a,b){ return b.d.localeCompare(a.d) || ((TRANK[a.t]||0)-(TRANK[b.t]||0)); });
+  var tenute=lista.slice(0,600);
+  /* le più vecchie oltre il limite non entrano: non si contano come mancanti */
+  if(lista.length>600 && c.hist && c.hist.length>=600 && !c.mancano.length && !scelti.length) nuove=0;
+  return {lista:tenute, nuove:nuove};
+}
+function ripNome(id){
+  var t=ripTipo(id), m=id.match(/\d{4}-\d{2}-\d{2}/), g=m?fmtD(m[0]):'', bar=/_bar_/.test(id)?' · bar':'';
+  if(t.k==='chiusura') return (/_sera$/.test(id)?'Sera':'Pranzo')+' di '+g+bar;
+  if(t.k==='conteggio') return 'Conteggio delle '+(/_apertura$/.test(id)?'10:30':'17:45')+' di '+g+bar;
+  if(t.k==='primo') return 'Primo conteggio delle '+(/_apertura$/.test(id)?'10:30':'17:45')+' di '+g+bar;
+  if(t.k==='mancia') return 'Mancia di '+g;
+  if(t.k==='riserva') return 'Dalla riserva, '+g;
+  return RIP_IMP[id]||id;
+}
+function ripDice(id,v){
+  var t=ripTipo(id), e=ripJ(v), q=function(ts){ return ts ? ' · '+aOra(ts) : ''; };
+  if(t.k==='imp'){
+    if(id==='soglia') return eur(num(v));
+    if(id==='dipendenti' && Array.isArray(e)) return e.length+' nomi: '+esc(e.join(', ').slice(0,160));
+    if(id==='chiusi' && e && Array.isArray(e.g)) return e.g.length+' giorni';
+    if(id==='tagli' && e && Array.isArray(e.off)) return e.off.length ? 'spenti: '+esc(e.off.join(', ').slice(0,80)) : 'tutti attivi';
+    if(e && (e.on===true || e.euro===true)) return 'sì';
+    if(e && (e.on===false || e.euro===false)) return 'no';
+    return esc(String(v).slice(0,100));
+  }
+  if(!ripOggetto(e)) return 'non leggibile';
+  if(t.k==='mancia' || t.k==='riserva') return eur(num(e.imp))+(e['void']?' · annullata':' · valida');
+  if(e.skipped) return 'saltato col PIN'+q(e.ts);
+  var tot=typeof e.contatoTot==='number'?e.contatoTot:e.contato;
+  return 'contato '+eur(num(tot))+(typeof e.diff==='number'?' · differenza '+(Math.abs(e.diff)<0.005?'✓':sgn(e.diff)):'')+
+    (e.riaperto?' · sbloccata':'')+q(e.ts)+(e.by?' · '+whoName(e.by):'');
+}
+function ripQuanti(c){ return c.mancano.length+c.archivio.length+c.versioni.length; }
+function ripScelti(){
+  return Array.prototype.map.call(document.querySelectorAll('#ripBody input:checked'),function(x){ return rip.c.diversi[+x.dataset.i]; });
+}
+function ripTastoOk(){
+  var n=ripQuanti(rip.c), s=ripScelti().length, st=rip.c.storico;
+  $('ripOk').classList.toggle('hide',!(n || s || st));
+  $('ripOk').textContent=!n && !s ? 'Completa l\'elenco dei check' :
+    (n?'Rimetti quello che manca ('+n+')':'')+(n&&s?' e ':'')+(s?(n?'sostituisci ':'Sostituisci ')+s+(s===1?' scelto':' scelti'):'');
+}
+function ripDisegna(){
+  var c=rip.c, h='', per={};
+  c.mancano.forEach(function(id){ var k=ripTipo(id).k; (per[k]=per[k]||[]).push(id); });
+  if(!ripQuanti(c) && !c.storico) h+='<div class="vsl">Non manca niente: i dati della copia ci sono tutti.</div>';
+  else {
+    h+='<div class="vsl">MANCANO, E VERRANNO RIMESSI</div>';
+    RIP_TIPI.forEach(function(t){
+      var a=per[t.k]; if(!a) return;
+      h+='<div class="row"><span class="k">'+a.length+' '+(a.length===1?t.uno:t.piu)+
+        (t.k==='chiusura' || t.k==='imp' ? '<small>'+a.slice(0,40).map(ripNome).map(esc).join('<br>')+(a.length>40?'<br>… e altre '+(a.length-40):'')+'</small>' : '')+'</span></div>';
+    });
+    if(c.archivio.length) h+='<div class="row"><span class="k">'+c.archivio.length+(c.archivio.length===1?' giornata':' giornate')+' in archivio</span></div>';
+    if(c.versioni.length) h+='<div class="row"><span class="k">'+c.versioni.length+(c.versioni.length===1?' correzione':' correzioni')+' in archivio</span></div>';
+    if(c.storico) h+='<div class="row"><span class="k">'+c.storico+(c.storico===1?' riga':' righe')+' in Ultimi check</span></div>';
+  }
+  if(c.diversi.length){
+    h+='<div class="vsl" style="margin-top:18px">DIVERSI DA ADESSO</div><div class="vsd">Restano come sono. Spunta solo quelli che vuoi riportare a com\'erano nella copia.</div>'+
+      c.diversi.map(function(id,i){
+        return '<label class="ripd"><input type="checkbox" data-i="'+i+'"><span>'+esc(ripNome(id))+'<small>Adesso: '+ripDice(id,c.ora[id].v)+
+          '<br>Nella copia: '+ripDice(id,rip.f.kv[id].v)+'</small></span></label>';
+      }).join('');
+  }
+  if(rip.f.scartati) h+='<div class="vsd">'+rip.f.scartati+(rip.f.scartati===1?' riga del file non riconosciuta: ignorata.':' righe del file non riconosciute: ignorate.')+'</div>';
+  $('ripBody').innerHTML=h; ripTastoOk();
+}
+function ripFermo(){ clearTimeout(ripFermoT); ripFermoT=setTimeout(ripChiudi,300000); }
+function ripChiudi(subito){
+  if(ripOccupato && subito!==true) return;
+  clearTimeout(ripFermoT);
+  var fatto=rip && rip.fatto;
+  rip=null; $('ripSheet').classList.add('hide'); $('ripBody').innerHTML=''; $('ripMsg').textContent=''; $('ripOk').classList.add('hide');
+  if(fatto && subito!==true) location.reload();        /* si riparte con i dati rimessi */
+}
+$('ripX').onclick=function(){ ripChiudi(); };
+$('ripBody').onchange=function(){ if(rip) ripTastoOk(); };
+$('ripSheet').addEventListener('pointerdown',ripFermo);
+document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='hidden' && rip && !rip.nuovo) ripChiudi(); });
+$('ripFile').onchange=async function(){
+  var file=$('ripFile').files[0]; if(!file || ripOccupato || !ripPuo()) return;
+  ripOccupato=true; dbChiudi();
+  rip={f:null, c:null, nuovo:true};
+  $('ripSub').textContent=''; $('ripBody').innerHTML=''; $('ripOk').classList.add('hide');
+  $('ripMsg').textContent='Leggo la copia e la confronto con i dati di adesso. Non cambia niente.';
+  $('ripSheet').classList.remove('hide');
+  var mio=rip;
+  try{
+    var f=file.size>60000000 ? null : ripLeggiFile(await file.text());
+    if(rip!==mio) return;
+    if(!f){ $('ripMsg').textContent='Questo file non è una copia di Quadra. Serve quello che si chiama «Quadra copia …».'; return; }
+    var q=new Date(f.quando);
+    $('ripSub').textContent=isNaN(q)?'':'copia del '+q.toLocaleString('it-IT',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'});
+    var c=await ripConfronta(f);
+    if(rip!==mio) return;
+    rip.f=f; rip.c=c; $('ripMsg').textContent=''; ripDisegna();
+  }catch(x){ console.warn('ripristino:',x&&x.message||x); if(rip===mio) $('ripMsg').textContent='Non riesco a confrontare: serve la connessione. Riprova.'; }
+  finally{ ripOccupato=false; if(rip===mio){ rip.nuovo=false; ripFermo(); } }
+};
+async function ripScrivi(rif,dati){
+  if(!(await withTimeout(setDoc(rif,dati).then(function(){ return true; }),15000,false))) throw new Error('senza rete');
+}
+async function ripTutti(lista,fa){
+  for(var i=0;i<lista.length;i+=20) await Promise.all(lista.slice(i,i+20).map(fa));
+}
+$('ripOk').onclick=async function(){
+  if(ripOccupato || !rip || !rip.c || !ripPuo()) return;
+  var mio=rip, f=rip.f, scelti=ripScelti();
+  ripOccupato=true;
+  try{
+    await loadPin();
+    if(!pinData){ $('ripMsg').textContent='Per ripristinare serve il PIN: controlla la connessione.'; return; }
+    if(!(await requirePin('Ripristina','Serve il PIN del titolare')) || rip!==mio) return;
+    clearTimeout(ripFermoT); $('ripOk').disabled=true; $('ripMsg').textContent='Rimetto i dati… non chiudere Quadra.';
+    /* si riconfronta adesso: nel frattempo la cassa può aver salvato qualcosa */
+    var c=await ripConfronta(f), me=fbAuth.currentUser.email||'';
+    var cambiati=scelti.filter(function(id){ return !c.ora[id] || c.ora[id].v!==mio.c.ora[id].v; });
+    scelti=scelti.filter(function(id){ return cambiati.indexOf(id)<0 && c.diversi.indexOf(id)>=0; });
+    var metti=function(id,v){ return ripScrivi(doc(fbDb,'kv',id),{v:v, ts:f.kv[id].ts||adessoMs(), by:f.kv[id].by||me}); };
+    mio.fatto=true;
+    await ripTutti(c.mancano,function(id){ return metti(id,f.kv[id].v); });
+    await ripTutti(scelti,async function(id){
+      var v=f.kv[id].v, k=ripTipo(id).k;
+      if(k==='chiusura' || k==='conteggio'){
+        /* quello di adesso si mette via tra le versioni e resta scritto nel riassunto */
+        var ora=ripJ(c.ora[id].v), e=ripJ(v);
+        if(ripOggetto(ora) && ora.ts){
+          if(!ora.riaperto) await ripScrivi(doc(fbDb,'kv','ver_'+id+'_'+Math.round(ora.ts)),{v:c.ora[id].v, ts:adessoMs(), by:me});
+          e.prima=(Array.isArray(ora.prima)?ora.prima:[]).concat([riassunto(ora)]); v=JSON.stringify(e);
+        }
+      }
+      return metti(id,v);
+    });
+    var st=ripStorico(f,c,scelti);
+    if(st.nuove) await ripScrivi(doc(fbDb,'kv','hist'),{v:JSON.stringify(st.lista), ts:adessoMs(), by:me});
+    await ripTutti(c.archivio,function(d){ return ripScrivi(doc(fbDb,'archivio',d),f.archivio[d]); });
+    await ripTutti(c.versioni,function(a){ return ripScrivi(doc(fbDb,'archivio',a[0],'versioni',a[1]),f.versioni[a[0]][a[1]]); });
+    await archivioAggiorna({tutto:true});
+    var n=ripQuanti(c);
+    $('ripBody').innerHTML='<div class="vsl">Fatto.</div><div class="vsd">Rimessi: '+n+'. Sostituiti: '+scelti.length+'.'+
+      (cambiati.length?' '+cambiati.length+' lasciati com\'erano: sono cambiati mentre guardavi.':'')+'</div>';
+    $('ripOk').classList.add('hide'); $('ripMsg').textContent='Chiudi con la ×: Quadra si riapre con i dati rimessi.';
+  }catch(x){
+    console.warn('ripristino:',x&&x.message||x);
+    if(rip===mio) $('ripMsg').textContent=(x&&x.code==='permission-denied') ? 'Il database rifiuta la scrittura: controlla le regole.'
+      : 'Interrotto: serve la connessione. Rifai Ripristina con lo stesso file, riprende da dove era.';
+  }finally{ ripOccupato=false; $('ripOk').disabled=false; if(rip===mio) ripFermo(); }
+};
+
 /* ===================== avvio ===================== */
 loadPrefs(); applyView();      /* prima del login: vale anche per la schermata di accesso */
 var booted=false;
@@ -5912,7 +6600,8 @@ onAuthStateChanged(fbAuth, async function(user){
     stopLive();
     torna=null; $('backArc').classList.add('hide');
     booted=false;
-    hideApr(); stopMance(); stopRis(); closeAcc(); closeRis(); ris=[];
+    hideApr(); stopMance(); stopRis(); closeAcc(); closeRis(); ripChiudi(true); ris=[];
+    if(firFine) firFine(false); $('opSheet').classList.add('hide'); opAt=0;
     return;
   }
   $('gate').style.display='none';
@@ -5927,6 +6616,9 @@ onAuthStateChanged(fbAuth, async function(user){
   };
   isStaff = (user.uid===STAFF_UID);
   isCapo = (user.uid===CAPO_UID);
+  isProprietario = (user.uid===PROPRIETARIO_UID);
+  document.body.classList.toggle('proprietario',isProprietario);
+  attesaMostra(); setTimeout(attesaControlla,8000);
   applyRole();
 
   if(booted) return;
