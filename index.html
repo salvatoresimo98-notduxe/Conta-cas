@@ -14,7 +14,8 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-<script>try{ if(localStorage.getItem('quadra:tema')==='scuro' && !/^(principale|bar)$/.test(localStorage.getItem('quadra:device')||'')) document.documentElement.classList.add('scuro'); }catch(e){}</script>
+<script>try{ if(localStorage.getItem('quadra:tema')==='scuro' && !/^(principale|bar)$/.test(localStorage.getItem('quadra:device')||'')) document.documentElement.classList.add('scuro'); }catch(e){}
+try{ if(!/^(principale|bar)$/.test(localStorage.getItem('quadra:device')||'') && !window.quadraHost) document.documentElement.classList.add('apre'); }catch(e){}</script>
 <style>
 :root{
   --bg:#f4f1ea; --card:#fff;
@@ -689,6 +690,18 @@ body.capo #helpBtn{width:auto;padding:0 14px;border-radius:999px;border:2px soli
 
 /* ============ chiaro / scuro ============ */
 #temaB{display:none;}
+/* ============ apertura sul telefono: copre tutto finché i dati non sono arrivati ============ */
+#apre{position:fixed;inset:0;z-index:110;background:var(--bg);color:var(--ink);display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;}
+html.apre #apre{display:flex;}
+html.apre body{overflow:hidden;}
+#apre strong{font-size:1.7rem;font-weight:800;letter-spacing:-.01em;}
+#apre i{width:34px;height:34px;border-radius:50%;border:3px solid var(--rule);border-top-color:var(--ink);animation:apregira .8s linear infinite;}
+#apre span{color:var(--soft);font-weight:600;font-size:.95rem;line-height:1.45;max-width:300px;min-height:2.9em;}
+#apre div{display:flex;flex-direction:column;gap:10px;width:100%;max-width:280px;min-height:106px;}
+#apre button{min-height:48px;border-radius:11px;border:1px solid var(--rule);background:var(--card);color:var(--ink);font:inherit;font-weight:700;}
+#apre button.p{background:var(--ink);color:var(--su);border-color:var(--ink);}
+@keyframes apregira{to{transform:rotate(360deg);}}
+@media (prefers-reduced-motion:reduce){#apre i{animation-duration:3s;}}
 body.consulta #segC{display:none !important;}
 body.consulta #temaB{display:flex;}
 #temaB button{display:flex;align-items:center;justify-content:center;width:40px;height:34px;padding:0;}
@@ -1081,6 +1094,37 @@ body.consulta .who{font-size:0;}
   </div>
 </div>
 
+<div id="apre" role="status">
+  <strong>Quadra</strong><i aria-hidden="true"></i><span id="apreTxt">Sincronizzo…</span>
+  <div><button type="button" class="p hide" id="apreRip">Riprova</button><button type="button" class="hide" id="apreLo">Apri con gli ultimi dati salvati</button></div>
+</div>
+<script>
+/* fuori dal programma principale: funziona anche se quello non si è caricato */
+(function(){
+  var H=document.documentElement, E=function(i){ return document.getElementById(i); }, t1=null, t2=null;
+  function lenta(){
+    E('apreTxt').textContent=navigator.onLine===false ? 'Non c\'è internet.' : 'La connessione è lenta: sto ancora sincronizzando.';
+    E('apreRip').classList.remove('hide');
+    if(window.apre.dentro) E('apreLo').classList.remove('hide');
+  }
+  window.apre={
+    dentro:false,                      /* Quadra è pronta dietro, mancano solo i dati nuovi */
+    su:function(){
+      clearTimeout(t1); clearTimeout(t2);
+      E('apreTxt').textContent='Sincronizzo…'; E('apreRip').classList.add('hide'); E('apreLo').classList.add('hide');
+      H.classList.add('apre');
+      t1=setTimeout(lenta, navigator.onLine===false ? 1500 : 7000); t2=setTimeout(lenta,12000);
+    },
+    via:function(){ clearTimeout(t1); clearTimeout(t2); H.classList.remove('apre'); },
+    aperta:function(){ return H.classList.contains('apre'); },
+    pronta:function(){ this.dentro=true; if(!E('apreRip').classList.contains('hide')) E('apreLo').classList.remove('hide'); }
+  };
+  E('apreRip').onclick=function(){ location.reload(); };
+  E('apreLo').onclick=function(){ window.apre.via(); };
+  if(H.classList.contains('apre')) window.apre.su();
+})();
+</script>
+
 <div id="gate">
   <div class="gcard">
     <h2>Quadra</h2>
@@ -1357,7 +1401,7 @@ body.consulta .who{font-size:0;}
 </div>
 
 <div class="foot">
-  <div id="appVer" style="font-weight:800">Quadra — versione v3.2</div>
+  <div id="appVer" style="font-weight:800">Quadra — versione v3.3</div>
 </div>
 </div>
 
@@ -2535,7 +2579,7 @@ function renderCapo(){
 }
 
 function oraStato(){
-  if(calc.contatoP===undefined) return null;
+  if(calc.contatoP===undefined && !(consulta() && !consVede)) return null;
   if(isCapo) return oraCapo();
   if(consulta() && !consVede){
     var oggi=servizioDate();
@@ -4852,7 +4896,31 @@ function stopLive(){
   liveDocId=null;
 }
 
+/* sul telefono si entra solo quando sono arrivati i dati del server, e gli avvisi sono già giusti */
+var apreDati=false, aprePronta=false;
+function apreFine(){
+  if(!window.apre.aperta() || !apreDati || !aprePronta) return;
+  try{ renderManca(); }catch(e){}
+  window.apre.via();
+}
+/* tornando dopo un po' quello a schermo può essere vecchio: si aspetta di nuovo il server */
+var apreVia=0;
+document.addEventListener('visibilitychange',async function(){
+  if(document.visibilityState==='hidden'){ apreVia=Date.now(); return; }
+  if(!booted || !consulta() || window.apre.aperta() || !apreVia || Date.now()-apreVia<120000 || rip || ripOccupato) return;
+  window.apre.su();
+  /* senza rete si riprova da soli; intanto compaiono i tasti */
+  while(window.apre.aperta()){
+    var d=await withTimeout(getDocFromServer(doc(fbDb,'kv','hist')).catch(function(){ return null; }),8000,null);
+    if(d){
+      try{ if(d.exists()) hist=leggiHist(d.data().v); renderHist(); renderDone(); renderManca(); }catch(e){}
+      window.apre.via(); return;
+    }
+    await new Promise(function(r){ setTimeout(r,3000); });
+  }
+});
 function setSync(on,msg){
+  if(on || msg){ apreDati=true; apreFine(); }
   var b=$('syncB');
   b.className='sync '+(on?'on':'off');
   b.textContent = msg ? msg : (on ? 'sincronizzato' : 'offline — salvo in locale');
@@ -6664,6 +6732,7 @@ loadPrefs(); applyView();      /* prima del login: vale anche per la schermata d
 var booted=false;
 onAuthStateChanged(fbAuth, async function(user){
   if(!user){
+    window.apre.via(); window.apre.dentro=false; apreDati=false; aprePronta=false;
     hostPin(false); if(pinResolve) pinDone(null);
     $('gate').style.display='flex';
     $('whoB').textContent='';
@@ -6694,16 +6763,18 @@ onAuthStateChanged(fbAuth, async function(user){
 
   if(booted) return;
   booted=true;
+  if(!consulta()) window.apre.via(); else if(!window.apre.aperta()) window.apre.su();
 
-  await withTimeout(sincronizzaOra(),3000,null);
+  /* tutte insieme: una dopo l'altra, dal telefono, erano secondi di attesa */
+  var letti={};
+  await Promise.all([withTimeout(sincronizzaOra(),3000,null), rileggiChiusi(), loadPersone()].concat(
+    ['soglia','tagli','monete','barinuso','hist'].map(async function(k){ letti[k]=await store.get(k); })));
   date=servizioDate(); passatoFino=0;
-  var s=await store.get('soglia'); if(s){ soglia=num(s); $('fSoglia').value=soglia; }
-  var tg=leggiTagli(await store.get('tagli')); if(tg) spenti=tg;
-  var eu=leggiMonete(await store.get('monete')); if(eu!==null) inEuro=eu;
-  await rileggiChiusi();
-  var bu=leggiBar(await store.get('barinuso')); if(bu!==null) barInUso=bu;
-  var h=await store.get('hist'); if(h){ try{ hist=leggiHist(h); }catch(e){} }
-  await loadPersone();
+  var s=letti.soglia; if(s){ soglia=num(s); $('fSoglia').value=soglia; }
+  var tg=leggiTagli(letti.tagli); if(tg) spenti=tg;
+  var eu=leggiMonete(letti.monete); if(eu!==null) inEuro=eu;
+  var bu=leggiBar(letti.barinuso); if(bu!==null) barInUso=bu;
+  var h=letti.hist; if(h){ try{ hist=leggiHist(h); }catch(e){} }
   try{ renderHist(); }catch(e){ console.error(e); }
 
   /* si apre sul turno ancora da fare: se il pranzo non è registrato
@@ -6711,6 +6782,8 @@ onAuthStateChanged(fbAuth, async function(user){
   autoTurno();
 
   /* se un dato rovinato ferma la schermata, sincronizzazione e blocchi partono lo stesso */
+  /* sul telefono la prima schermata è l'archivio: il check di oggi si carica dietro, senza far aspettare */
+  if(consulta()){ startLive(); renderOra(); window.apre.pronta(); aprePronta=true; apreFine(); }
   try{ await load(); renderDone(); }catch(e){ console.error(e); caricando=false; }
   startLive();
   inviaAvvisi();
