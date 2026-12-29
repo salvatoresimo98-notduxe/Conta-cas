@@ -1357,7 +1357,7 @@ body.consulta .who{font-size:0;}
 </div>
 
 <div class="foot">
-  <div id="appVer" style="font-weight:800">Quadra — versione v3.1</div>
+  <div id="appVer" style="font-weight:800">Quadra — versione v3.2</div>
 </div>
 </div>
 
@@ -3261,7 +3261,13 @@ async function riapri(c,d,t){
   if(!e.riaperto){
     /* la copia è il documento così com'è: il database controlla che sia identica */
     var copia=docId('ver:'+k+':'+('0000000000000'+Math.round(num(e.ts))).slice(-13));
-    store.set(copia,g.v);
+    /* dopo un ripristino può esistere già una copia con la stessa ora ma numeri diversi: si prende il posto dopo */
+    for(var n=0;n<20;n++){
+      var c0=await readDocSafe(copia,1,0);
+      if(!c0.ok || c0.v===null || c0.v===g.v) break;
+      copia=copia.slice(0,-13)+('0000000000000'+(num(copia.slice(-13))+1)).slice(-13);
+    }
+    if(!c0.ok || c0.v===null) store.set(copia,g.v);
     e.riaperto=true;
     if((await withTimeout(store.set(k,JSON.stringify(e),copia),8000,null))===false) return false;
   }
@@ -4004,6 +4010,21 @@ $('pinClose').onclick=function(){ pinDone(null); };
 $('pinBox').onclick=function(e){ if(e.target===$('pinBox')) pinDone(null); };
 $('pinIn').oninput=function(){ $('pinIn').value=$('pinIn').value.replace(/\D/g,''); };
 $('pinIn').onkeydown=function(e){ if(e.key==='Enter') $('pinOk').click(); };
+
+/* il programma del PC (icona vicino all'orologio) fa chiedere il PIN qui: lo controlla il server */
+var PIN_PC={esci:'Chiudi Quadra', indirizzo:'Cambia indirizzo', sumup:'Collega SumUp', avvio:'Avvio con Windows'};
+function hostPin(v){ try{ if(window.quadraHost && window.quadraHost.pinPronto) window.quadraHost.pinPronto(!!v); }catch(e){} }
+if(window.quadraHost && window.quadraHost.onPin) window.quadraHost.onPin(async function(id,cosa){
+  var ok=false;
+  try{
+    /* una richiesta già aperta non si scavalca, e senza un PIN impostato non si passa */
+    if(fbAuth.currentUser && !pinResolve && PIN_PC[cosa]){
+      await loadPin();
+      ok=!!pinData && !pinErr && !pinResolve && (await requirePin(PIN_PC[cosa],'Serve il PIN del titolare'))===true;
+    }
+  }catch(e){ ok=false; }
+  window.quadraHost.rispostaPin(id,ok);
+});
 
 /* chiede il PIN se impostato: ogni volta, senza tenere niente sbloccato */
 /* per: quale permesso a tempo chiedere al database (riserva, correggi, salto, impostazioni, mancia) */
@@ -6643,6 +6664,7 @@ loadPrefs(); applyView();      /* prima del login: vale anche per la schermata d
 var booted=false;
 onAuthStateChanged(fbAuth, async function(user){
   if(!user){
+    hostPin(false); if(pinResolve) pinDone(null);
     $('gate').style.display='flex';
     $('whoB').textContent='';
     stopLive();
@@ -6665,6 +6687,7 @@ onAuthStateChanged(fbAuth, async function(user){
   isStaff = (user.uid===STAFF_UID);
   isCapo = (user.uid===CAPO_UID);
   isProprietario = (user.uid===PROPRIETARIO_UID);
+  hostPin(!isCapo);
   document.body.classList.toggle('proprietario',isProprietario);
   attesaMostra(); setTimeout(attesaControlla,8000);
   applyRole();
