@@ -1401,7 +1401,7 @@ body.consulta .who{font-size:0;}
 </div>
 
 <div class="foot">
-  <div id="appVer" style="font-weight:800">Quadra — versione v3.4</div>
+  <div id="appVer" style="font-weight:800">Quadra — versione v3.5</div>
 </div>
 </div>
 
@@ -4562,13 +4562,49 @@ function renderHist(){
 
 /* ============ storico completo ============ */
 var arcC='', arcT='';
+/* l'elenco 'hist' tiene solo le righe più recenti: quelle prima si ricavano dai check salvati.
+   Si leggono soltanto, e solo i giorni che nell'elenco non ci sono. */
+var arcVecchi=[], arcVecchiAt=0, arcVecchiDi='', arcNota='';
+function arcChiave(h){ return h.c+'_'+h.d+'_'+h.t; }
+function arcDaCheck(id,raw){
+  var m=id.match(/^chk_(principale|bar)_(\d{4}-\d{2}-\d{2})_(pranzo|sera|apertura|pomeriggio)$/), e=aJ(raw);
+  if(!m || !e || typeof e!=='object' || Array.isArray(e)) return null;
+  var h={c:m[1], d:m[2], t:m[3], diff:typeof e.diff==='number'?e.diff:null,
+    contato:e.skipped?null:(typeof e.contatoTot==='number'?e.contatoTot:num(e.contato)), by:typeof e.by==='string'?e.by:''};
+  if(e.skipped) h.skip=true;
+  if(e.riaperto) h.aperto=true;
+  if(Array.isArray(e.prima) && e.prima.length) h.mod=e.prima.length;
+  return h;
+}
+function arcTutti(){
+  var gia={}, l=visibleHist().slice(), io=fbAuth.currentUser&&fbAuth.currentUser.uid;
+  l.forEach(function(h){ gia[arcChiave(h)]=1; });
+  if(arcVecchiDi===io) arcVecchi.forEach(function(h){ if(!gia[arcChiave(h)]) l.push(h); });
+  return l.sort(function(a,b){ return b.d.localeCompare(a.d) || ((TRANK[a.t]||0)-(TRANK[b.t]||0)); });
+}
+async function arcCarica(){
+  var io=fbAuth.currentUser&&fbAuth.currentUser.uid; if(!io) return;
+  if(arcVecchiDi===io && Date.now()-arcVecchiAt<600000) return;
+  var fino=hist.reduce(function(m,h){ return h.d<m ? h.d : m; },'9999-12-31'), nuovi=[];
+  arcNota=' · cerco i più vecchi…'; renderArchive();
+  try{
+    var casse=isStaff?['bar']:['principale','bar'];
+    var p=await Promise.all(casse.map(function(c){
+      return aLeggi(query(collection(fbDb,'kv'), orderBy('__name__'), startAt('chk_'+c+'_'), endAt('chk_'+c+'_'+fino+'\uf8ff'))); }));
+    p.forEach(function(l){ l.forEach(function(x){ var h=arcDaCheck(x.id,x.d.v); if(h) nuovi.push(h); }); });
+    if(!fbAuth.currentUser || fbAuth.currentUser.uid!==io) return;
+    arcVecchi=nuovi; arcVecchiDi=io; arcVecchiAt=Date.now(); arcNota='';
+  }catch(x){ console.warn('storico:',x&&x.message||x); arcNota=' · serve la rete per vedere i più vecchi'; }
+  var su=$('arcBody').scrollTop; renderArchive(); $('arcBody').scrollTop=su;
+}
 function renderArchive(){
   var body=$('arcBody');
-  var list=visibleHist().filter(function(h){
+  var list=arcTutti().filter(function(h){
     return (!arcC || h.c===arcC) && (!arcT || h.t===arcT);
   });
-  $('arcCount').textContent = list.length===0 ? 'nessun check'
-    : list.length+(list.length===1?' check registrato':' check registrati');
+  $('arcCount').textContent = (list.length===0 ? 'nessun check'
+    : list.length+(list.length===1?' check registrato':' check registrati')
+      +' · dal '+fmtD(list[list.length-1].d))+arcNota;
   body.innerHTML='';
   if(!list.length){
     body.innerHTML='<div class="hempty">Nessun check con questi filtri.</div>';
@@ -4714,6 +4750,7 @@ $('uscArc').onclick=function(e){ if(e.target===$('uscArc')) $('uscArc').classLis
 $('allBtn').onclick=async function(){
   if(!(await requirePin())) return;
   renderArchive(); $('archive').classList.remove('hide');
+  arcCarica();
 };
 /* ---- ritorno alla lista dal conteggio aperto ----
    Vale solo finché si resta su quel conteggio; dopo 2 minuti richiede di nuovo il PIN. */
@@ -4826,7 +4863,7 @@ $('wipe').onclick=async function(){
   disarmaWipe('Cancello…');
   for(var i=0;i<hist.length;i++){ await store.del(key(hist[i].c,hist[i].d,hist[i].t)); }
   try{
-    var pre=['ver_','primo_'];
+    var pre=['ver_','primo_','chk_'];
     for(var j=0;j<pre.length;j++){
       var vv=await getDocs(query(collection(fbDb,'kv'),orderBy('__name__'),startAt(pre[j]),endAt(pre[j]+'\uf8ff')));
       var ids=[]; vv.forEach(function(d){ ids.push(d.id); });
@@ -4834,7 +4871,7 @@ $('wipe').onclick=async function(){
     }
   }catch(e){}
   await store.del('hist'); await store.del('fondo:principale'); await store.del('fondo:bar');
-  hist=[]; lastFondo=null; lastFondoBar=null; drafts={}; curKey=null; renderHist(); load();
+  hist=[]; arcVecchi=[]; arcVecchiAt=0; lastFondo=null; lastFondoBar=null; drafts={}; curKey=null; renderHist(); load();
   disarmaWipe('Dati cancellati.');
 };
 
