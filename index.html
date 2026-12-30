@@ -1493,7 +1493,7 @@ body.consulta .who{font-size:0;}
 </div>
 
 <div class="foot">
-  <div id="appVer" style="font-weight:800">Quadra — versione v3.9</div>
+  <div id="appVer" style="font-weight:800">Quadra — versione v3.10</div>
 </div>
 </div>
 
@@ -6315,7 +6315,10 @@ function dbNomeMese(ym){ return dbMaiusc(MESI[+ym.slice(5,7)-1])+' '+ym.slice(0,
 function dbAltroMese(ym,n){ var y=+ym.slice(0,4), m=+ym.slice(5,7)-1+n; y+=Math.floor(m/12); m=((m%12)+12)%12; return y+'-'+('0'+(m+1)).slice(-2); }
 function dbGiorniDi(ym){ return new Date(Date.UTC(+ym.slice(0,4),+ym.slice(5,7),0)).getUTCDate(); }
 function dbCompleta(x){ return x.stato!=='incompleta'; }
-function dbIncasso(x){ return dbCompleta(x) ? dbN(x.corrispettivi) : dbN(x.pranzo&&x.pranzo.corrispettivi); }
+/* sera mai chiusa su Quadra, ma il giorno c'è su Passepartout: l'incasso è quello, il conteggio della sera resta mancante */
+function dbSeraPP(x){ var r=!x.pp && !dbCompleta(x) && db.usaPP && db.pp[x.giorno]; return r && r.i>0 ? r : null; }
+function dbIntera(x){ return dbCompleta(x) || !!dbSeraPP(x); }
+function dbIncasso(x){ var r=dbSeraPP(x); if(r) return r.i; return dbCompleta(x) ? dbN(x.corrispettivi) : dbN(x.pranzo&&x.pranzo.corrispettivi); }
 function dbPranzo(x){ return dbN(x.pranzo&&x.pranzo.corrispettivi); }
 function dbSomma(a,f){ var t=0; a.forEach(function(x){ t+=f(x)||0; }); return r2(t); }
 try{ (function(o){ if(o){ if(['pag','doc','serv'].indexOf(o.div)>=0) db.div=o.div; db.usaPP=o.usaPP!==false; } })(JSON.parse(localStorage.getItem('quadra:dash'))); }catch(e){}
@@ -6362,15 +6365,15 @@ var DBDIV={
 function dbParti(x,div){
   var tot=dbIncasso(x), r=dbPsp(x.giorno), s=dbCompleta(x)?x:(x.pranzo||{});
   if(div==='pag'){
-    if(x.pp) return {a:x.pp.f, b:r2(x.pp.i-x.pp.f), n:0};
+    var pp=x.pp||dbSeraPP(x); if(pp) return {a:pp.f, b:r2(pp.i-pp.f), n:0};
     if(s.pos===null || s.pos===undefined) return {a:0,b:0,n:tot};
     var e=Math.min(tot,r2(s.pos+dbN(s.satispay)+dbN(s.altri))); return {a:e, b:r2(tot-e), n:0};
   }
   if(div==='doc'){
-    if(!r || r.p===undefined || !dbCompleta(x)) return {a:0,b:0,n:tot};
+    if(!r || r.p===undefined || !dbIntera(x)) return {a:0,b:0,n:tot};
     var p=Math.min(tot,r.p); return {a:r2(tot-p), b:p, n:0};
   }
-  if(!dbCompleta(x)) return {a:0,b:tot,n:0};
+  if(!dbIntera(x)) return {a:0,b:tot,n:0};
   if(x.pp || !x.pranzo) return {a:0,b:0,n:tot};
   var q=Math.min(tot,dbPranzo(x)); return {a:r2(tot-q), b:q, n:0};
 }
@@ -6381,12 +6384,12 @@ function dbDividi(l,div){
 }
 function dbCalcola(){
   var anno=db.vista==='anno', per=anno?db.ym.slice(0,4):db.ym, giorni=dbDel(per);
-  var piene=giorni.filter(dbCompleta);
+  var piene=giorni.filter(dbIntera);
   var R={ anno:anno, per:per, giorni:giorni, piene:piene,
     incasso:dbSomma(giorni,dbIncasso),
     media:piene.length ? r2(dbSomma(piene,dbIncasso)/piene.length) : null,
     ammanchi:dbSomma(piene,function(x){ return Math.min(0,dbN(x.differenza)); }),
-    incomplete:giorni.length-piene.length, mancanti:dbMancanti(per),
+    incomplete:giorni.filter(function(x){ return !dbCompleta(x); }).length, sere:giorni.filter(dbSeraPP), mancanti:dbMancanti(per),
     pp:giorni.filter(function(x){ return !!x.pp; }), ppMancanti:dbPPMancanti(per) };
   R.soloPP=R.pp.length>0 && R.pp.length===giorni.length;
   /* confronto con il periodo prima, agli stessi giorni */
@@ -6427,6 +6430,10 @@ function dbCalcola(){
   /* i giorni che ci sono solo su Passepartout, anche quando non si contano */
   R.ppGiorni=Object.keys(db.pp).filter(function(d){ return d.indexOf(per)===0 && !db.schede[d] && db.pp[d].i>0; }).sort();
   R.ppTot=dbSomma(R.ppGiorni,function(d){ return db.pp[d].i; });
+  /* le sere che mancano su Quadra e ci sono su Passepartout, anche quando non si contano */
+  R.ppSere=giorni.filter(function(x){ return !dbCompleta(x) && db.pp[x.giorno] && db.pp[x.giorno].i>0; });
+  R.ppSereTot=dbSomma(R.ppSere,function(x){ return db.pp[x.giorno].i-dbPranzo(x); });
+  R.ppDati=giorni.some(function(x){ return !!db.pp[x.giorno]; });
   R.quadra=giorni.length-R.pp.length;
   R.eccedenze=dbSomma(piene,function(x){ return Math.max(0,dbN(x.differenza)); });
   R.coperti=giorni.length && piene.length && piene.every(function(x){ var r=dbPsp(x.giorno); return r && r.c>0; }) ? dbSomma(piene,function(x){ return dbPsp(x.giorno).c; }) : null;
@@ -6452,7 +6459,7 @@ function dbData(d){ return SETT[dbDow(d)]+' '+(+d.slice(8))+'/'+(+d.slice(5,7));
 function dbRiga(k,v,cls){ return '<div class="dbr"><span>'+k+'</span><span class="dbm'+(cls?' '+cls:'')+'">'+v+'</span></div>'; }
 function dbDettaglio(d){
   var x=dbScheda(d);
-  var testa='<div class="dbdh"><strong>'+dbMaiusc(fmtD(d))+(x&&!dbCompleta(x)?' · incompleta':'')+(x&&x.pp?' · solo Passepartout':'')+'</strong><button type="button" data-a="chiudi">Chiudi</button></div>';
+  var testa='<div class="dbdh"><strong>'+dbMaiusc(fmtD(d))+(x&&!dbCompleta(x)?(dbSeraPP(x)?' · sera non chiusa':' · incompleta'):'')+(x&&x.pp?' · solo Passepartout':'')+'</strong><button type="button" data-a="chiudi">Chiudi</button></div>';
   if(!x && db.pp[d]) return testa+'<div class="dbs">Nessun incasso su Passepartout: locale chiuso.</div>';
   if(x && x.pp){
     var r=x.pp, se=function(k,v){ return v===undefined ? '' : dbRiga(k,dbE(v)); };
@@ -6461,30 +6468,31 @@ function dbDettaglio(d){
       (r.c===undefined?'':dbRiga('Coperti',dbGrandi(r.c)))+se('Scontrini',r.s)+se('Fatture',r.ft)+se('Proforma',r.p)+se('Sconti',r.sc);
   }
   if(!x) return testa+'<div class="dbs">Nessuna chiusura salvata per questo giorno.</div>';
-  var p=x.pranzo, c=dbCompleta(x);
+  var p=x.pranzo, c=dbCompleta(x), sp=dbSeraPP(x);
   var chi=[];
   if(p) chi.push('Pranzo: '+(whoName(p.chi)||'—')+', '+aOra(p.ora));
   if(c) chi.push('Sera: '+(whoName(x.chi)||'—')+', '+aOra(x.ora));
-  var h=testa+'<div class="dbs">'+chi.join('<br>')+(x.stato==='sbloccata'?'<br>Sbloccata, da risalvare.':'')+'</div>';
+  var h=testa+'<div class="dbs">'+chi.join('<br>')+(x.stato==='sbloccata'?'<br>Sbloccata, da risalvare.':'')+(sp?'<br>La sera non è stata chiusa su Quadra: il totale è quello di Passepartout, la cassa della sera non è stata contata.':'')+'</div>';
   h+='<div class="dbg"><span></span><b>PRANZO</b><b>SERA</b><b>TOTALE</b>';
   [['Corrispettivi','corrispettivi'],['POS','pos'],['Satispay','satispay'],['Altri','altri']].forEach(function(k){
-    var vp=p?p[k[1]]:null, vt=c?x[k[1]]:vp;
-    var vs=c && vt!==null ? r2(vt-dbN(vp)) : null;
+    var vp=p?p[k[1]]:null, vt=c?x[k[1]]:sp?(k[1]==='corrispettivi'?sp.i:null):vp;
+    var vs=(c||sp) && vt!==null ? r2(vt-dbN(vp)) : null;
     h+='<span>'+k[0]+'</span><i>'+(vp===null?'—':dbGrandi(vp,2))+'</i><i>'+(vs===null?'—':dbGrandi(vs,2))+'</i><i><b>'+(vt===null?'—':dbGrandi(vt,2))+'</b></i>';
   });
   h+='</div>';
   var voci=function(a,n){ return a&&a.length ? a.map(function(u){ return esc(u[n]||'—')+' '+eur(u.importo); }).join('<br>') : '—'; };
   if(c) h+=dbRiga('Contanti incassati',aE(x.contantiIncassati));
+  if(sp) h+=dbRiga('Contanti',dbE(r2(sp.i-sp.f)))+dbRiga('POS, Satispay e altri',dbE(sp.f));
   h+=dbRiga('Uscite',voci(x.uscite,'motivo'))+dbRiga('Acconti',voci(x.acconti,'nome'))+dbRiga('Mance (già dentro)',aE(x.mance));
   if(x.riserva) h+=dbRiga('Aggiunto dalla riserva',aE(x.riserva));
   if(c) h+=dbRiga('Fondo iniziale',aE(x.fondoIniziale))+dbRiga('Prelevato',aE(x.prelevato))+dbRiga('Fondo lasciato',aE(x.fondoLasciato))+
            dbRiga('Atteso',aE(x.atteso))+dbRiga('Contato',aE(x.contato));
   var sd=function(v){ return v===null||v===undefined?'—':(Math.abs(v)<0.005?'✓':sgn(v)); };
   var rp=dbPsp(d);
-  if(rp && c){
-    var sp=function(k,v){ return v===undefined?'':dbRiga(k,dbE(v)); };
-    h+=sp('Scontrini',rp.s)+sp('Fatture',rp.ft)+sp('Proforma',rp.p)+(rp.c===undefined?'':dbRiga('Coperti',dbGrandi(rp.c)));
-    if(Math.abs(rp.i-dbN(x.corrispettivi))>0.004) h+=dbRiga('Totale su Passepartout',dbE(rp.i),'dbambra');
+  if(rp && (c||sp)){
+    var voce=function(k,v){ return v===undefined?'':dbRiga(k,dbE(v)); };
+    h+=voce('Scontrini',rp.s)+voce('Fatture',rp.ft)+voce('Proforma',rp.p)+(rp.c===undefined?'':dbRiga('Coperti',dbGrandi(rp.c)));
+    if(c && Math.abs(rp.i-dbN(x.corrispettivi))>0.004) h+=dbRiga('Totale su Passepartout',dbE(rp.i),'dbambra');
   }
   if(p) h+=dbRiga('Differenza pranzo',sd(p.differenza),p.differenza<-0.004?'dbrosso':'');
   if(c) h+=dbRiga('Differenza a fine giornata',sd(x.differenza),x.differenza<-0.004?'dbrosso':'');
@@ -6524,7 +6532,7 @@ function dbScala(max){
 }
 function dbCorto(v){ return v>=10000 ? dbGrandi(v/1000)+'k' : dbGrandi(v); }
 function dbTesta(R,primo,oggi){
-  var per=R.anno?db.ym.slice(0,4):dbNomeMese(db.ym), daSistemare=R.incomplete+R.mancanti.length;
+  var per=R.anno?db.ym.slice(0,4):dbNomeMese(db.ym), daSistemare=R.incomplete-R.sere.length+R.mancanti.length;
   var indietro=primo && (R.anno ? primo.slice(0,4)<db.ym.slice(0,4) : primo.slice(0,7)<db.ym);
   var avanti=R.anno ? db.ym.slice(0,4)<oggi.slice(0,4) : db.ym<oggi.slice(0,7);
   return '<div class="dbcima"><div class="dbtop"><h2>Dashboard</h2><div class="dbper dbnav"><button type="button" data-a="prima" aria-label="Periodo precedente"'+(indietro?'':' disabled')+'>‹</button><strong>'+per+
@@ -6535,10 +6543,13 @@ function dbTesta(R,primo,oggi){
        return '<button type="button" data-a="s:'+s[0]+'" class="'+(db.sez===s[0]?'on':'')+'" aria-pressed="'+(db.sez===s[0])+'">'+s[1]+(s[0]==='cassa'&&daSistemare?'<i class="dbpunto" title="Ci sono giornate da sistemare"></i>':'')+'</button>'; }).join('')+'</div></div>';
 }
 function dbInterruttore(R){
-  if(!R.ppGiorni.length) return '';
-  var n=R.ppGiorni.length;
+  var n=R.ppGiorni.length, s=R.ppSere.length, righe=[];
+  if(!n && !s && (!R.ppDati || db.usaPP)) return '';      /* se è spento e i dati ci sono, si deve poter riaccendere */
+  if(n) righe.push(n+(n===1?' giorno preso':' giorni presi')+' da Passepartout, '+dbTondo(R.ppTot));
+  if(s) righe.push(s+(s===1?' sera non chiusa':' sere non chiuse')+' su Quadra, '+dbTondo(R.ppSereTot));
+  if(!righe.length) righe.push('Scontrini, proforma e coperti');
   return '<button type="button" role="switch" class="dbswitch" id="dbPP" data-a="pp" aria-checked="'+db.usaPP+'"><span>Conta anche Passepartout<small>'+
-    n+(n===1?' giorno preso':' giorni presi')+' da Passepartout, '+dbTondo(R.ppTot)+
+    righe.join('. ')+
     (R.ppMancanti.length && db.usaPP ? '. '+(R.ppMancanti.length===1?'Manca 1 giorno: ':'Mancano '+R.ppMancanti.length+' giorni: ')+R.ppMancanti.slice(0,4).map(dbData).join(', ')+(R.ppMancanti.length>4?'…':'') : '')+
     '</small></span><i></i></button>';
 }
@@ -6560,13 +6571,18 @@ function dbSezIncassi(R,oggi){
      '<div class="dbtutto" aria-hidden="true">'+parti.map(function(p){ return '<span class="dbc'+p[0]+'" style="flex:'+p[2]+' 1 0"></span>'; }).join('')+'</div>'+
      parti.map(function(p){
        var sotto='';
-       if(p[0]==='n') sotto=v.senza+(v.senza===1?' giorno':' giorni')+(db.div==='doc'?(db.usaPP?' senza i dati di Passepartout: si aggiungono con Carica storico.':': la proforma si vede accendendo Passepartout.'):db.div==='serv'?' senza la chiusura del pranzo.':' senza il totale del POS.');
+       if(p[0]==='n' && db.div==='doc' && R.giorni.some(function(x){ return x.giorno===oggi && !dbCompleta(x); })){
+         /* oggi si divide da solo quando si chiude la sera: non c'è niente da caricare */
+         var altri=v.senza-1;
+         sotto=(altri?altri+(altri===1?' giorno':' giorni')+(db.usaPP?' senza i dati di Passepartout: si aggiungono con Carica storico. ':': la proforma si vede accendendo Passepartout. '):'')+'Oggi si divide dopo la chiusura della sera.';
+       }
+       else if(p[0]==='n') sotto=v.senza+(v.senza===1?' giorno':' giorni')+(db.div==='doc'?(db.usaPP?' senza i dati di Passepartout: si aggiungono con Carica storico.':': la proforma si vede accendendo Passepartout.'):db.div==='serv'?' senza la chiusura del pranzo.':' senza il totale del POS.');
        else if(db.div==='pag' && p[0]==='a'){
          var sat=dbSomma(R.giorni,function(x){ return x.pp?0:dbN((dbCompleta(x)?x:x.pranzo||{}).satispay); });
-         if(sat>0) sotto='di cui Satispay '+dbE(sat)+(R.pp.length?', nei giorni di Quadra':'');
+         if(sat>0) sotto='di cui Satispay '+dbE(sat)+(R.pp.length||R.sere.length?', dove Quadra l\'ha contato':'');
        }
        else if(db.div==='doc' && p[0]==='a'){
-         var ft=dbSomma(R.giorni,function(x){ var r=dbPsp(x.giorno); return r&&dbCompleta(x)&&r.ft||0; });
+         var ft=dbSomma(R.giorni,function(x){ var r=dbPsp(x.giorno); return r&&dbIntera(x)&&r.ft||0; });
          if(ft>0) sotto='di cui fatture '+dbE(ft);
        }
        return '<div class="dbvoce"><i class="dbc'+p[0]+'"></i><span>'+p[1]+(sotto?'<small>'+sotto+'</small>':'')+'</span><b>'+dbTondo(p[2])+'</b><em>'+perc(p)+'</em></div>';
@@ -6580,12 +6596,12 @@ function dbSezIncassi(R,oggi){
   } else {
     n=dbGiorniDi(db.ym); if(oggi.slice(0,7)===db.ym) n=+oggi.slice(8);
     for(g=1;g<=n;g++){ d=db.ym+'-'+('0'+g).slice(-2); x=dbScheda(d);
-      col.push({a:'g:'+d, p:dbDividi(x?[x]:[],db.div), c:!x, inc:x&&!dbCompleta(x), sel:db.giorno===d, k:(g%7===1?String(g):''), nome:dbData(d), stato:x?'':(db.pp[d]&&db.usaPP&&!db.pp[d].i?'chiuso':'—')}); }
+      col.push({a:'g:'+d, p:dbDividi(x?[x]:[],db.div), c:!x, inc:x&&!dbIntera(x), sera:x&&!!dbSeraPP(x), sel:db.giorno===d, k:(g%7===1?String(g):''), nome:dbData(d), stato:x?'':(db.pp[d]&&db.usaPP&&!db.pp[d].i?'chiuso':'—')}); }
   }
   var S=dbScala(Math.max.apply(null,col.map(function(c){ return c.p.tot; }).concat([1])));
   h+='<div class="dbgraf">'+S.l.map(function(y){ return '<hr style="bottom:'+(y/S.max*100)+'%"><em style="bottom:'+(y/S.max*100)+'%">'+dbCorto(y)+'</em>'; }).join('')+'<div class="dbcol">'+
      col.map(function(c){
-       var testo=c.nome+': '+(c.c?(c.stato||'niente'):dbTondo(c.p.tot)+[['a',D.a],['b',D.b],['n',D.n]].filter(function(p){ return c.p[p[0]]>0; }).map(function(p){ return ', '+p[1].toLowerCase()+' '+dbTondo(c.p[p[0]]); }).join(''))+(c.inc?', incompleta':'');
+       var testo=c.nome+': '+(c.c?(c.stato||'niente'):dbTondo(c.p.tot)+[['a',D.a],['b',D.b],['n',D.n]].filter(function(p){ return c.p[p[0]]>0; }).map(function(p){ return ', '+p[1].toLowerCase()+' '+dbTondo(c.p[p[0]]); }).join(''))+(c.inc?', incompleta':c.sera?', sera non chiusa su Quadra':'');
        return '<button type="button" data-a="'+c.a+'" aria-label="'+testo+'" title="'+testo+'" class="'+(c.sel?'sel ':'')+(c.inc?'inc':'')+'">'+
          ['n','b','a'].filter(function(p){ return c.p[p]>0; }).map(function(p){ return '<span class="dbc'+p+'" style="height:max(1px,calc('+(c.p[p]/S.max*100)+'% - 2px))"></span>'; }).join('')+'</button>'; }).join('')+'</div></div>'+
      '<div class="dbx1" aria-hidden="true">'+col.map(function(c){ return '<span>'+c.k+'</span>'; }).join('')+'</div>'+
@@ -6599,8 +6615,8 @@ function dbSezIncassi(R,oggi){
     h+='<table class="dbt"><thead><tr><th>'+(R.anno?'Mese':'Giorno')+'</th><th>Totale €</th><th><i class="dbca"></i>'+D.a+'</th><th><i class="dbcb"></i>'+D.b+'</th></tr></thead><tbody>'+
       righe.map(function(c){
         var tutto=c.p.n>=c.p.tot-0.004, seg=c.p.n>0 && !tutto; if(seg) st=true;
-        return '<tr data-a="'+c.a+'"><td><button type="button" data-a="'+c.a+'">'+c.nome+(c.inc?' *':'')+'</button></td><td class="t">'+dbGrandi(Math.round(c.p.tot))+'</td><td>'+(tutto?'—':dbGrandi(Math.round(c.p.a))+(seg?' †':''))+'</td><td>'+(tutto?'—':dbGrandi(Math.round(c.p.b))+(seg?' †':''))+'</td></tr>';
-      }).join('')+'</tbody></table>'+(st?'<div class="dbs">† Solo per i giorni che si possono dividere.</div>':'')+(righe.some(function(c){ return c.inc; })?'<div class="dbs">* Manca la chiusura della sera.</div>':'');
+        return '<tr data-a="'+c.a+'"><td><button type="button" data-a="'+c.a+'">'+c.nome+(c.inc?' *':c.sera?' °':'')+'</button></td><td class="t">'+dbGrandi(Math.round(c.p.tot))+'</td><td>'+(tutto?'—':dbGrandi(Math.round(c.p.a))+(seg?' †':''))+'</td><td>'+(tutto?'—':dbGrandi(Math.round(c.p.b))+(seg?' †':''))+'</td></tr>';
+      }).join('')+'</tbody></table>'+(st?'<div class="dbs">† Solo per i giorni che si possono dividere.</div>':'')+(righe.some(function(c){ return c.inc; })?'<div class="dbs">* Manca la chiusura della sera.</div>':'')+(righe.some(function(c){ return c.sera; })?'<div class="dbs">° Sera non chiusa su Quadra: totale di Passepartout.</div>':'');
   }
   h+='</section></div>';
 
@@ -6615,9 +6631,10 @@ function dbSezCassa(R){
   var voce=function(d,t,sotto,v,cls){ return '<button type="button" class="dbe" data-a="g:'+d+'"><span>'+t+(sotto?'<small>'+sotto+'</small>':'')+'</span>'+(v?'<b class="'+(cls||'')+'">'+v+'</b>':'')+'</button>'; };
   var h='<section class="dbtre"><div><span>Ammanchi</span><b class="'+(R.ammanchi<0?'dbrosso':'')+'" id="dbAmm">'+(R.ammanchi<0?'−':'')+dbGrandi(Math.abs(R.ammanchi),2)+' €</b></div>'+
     '<div><span>Eccedenze</span><b>'+dbGrandi(R.eccedenze,2)+' €</b></div><div><span>Incomplete</span><b class="'+(R.incomplete?'dbambra':'')+'" id="dbIncom">'+R.incomplete+'</b></div></section>';
-  var inc=R.giorni.filter(function(x){ return !dbCompleta(x); });
+  var inc=R.giorni.filter(function(x){ return !dbIntera(x); });
   if(inc.length || R.mancanti.length) h+='<section><h3>Da sistemare</h3>'+inc.map(function(x){ return voce(x.giorno,dbData(x.giorno),'Manca la chiusura della sera'); }).join('')+
     R.mancanti.slice(0,10).map(function(d){ return voce(d,dbData(d),'Nessuna chiusura salvata'); }).join('')+(R.mancanti.length>10?'<div class="dbs">E altri '+(R.mancanti.length-10)+' giorni senza chiusure.</div>':'')+'</section>';
+  if(R.sere.length) h+='<section><h3>Sere non chiuse su Quadra</h3>'+R.sere.map(function(x){ return voce(x.giorno,dbData(x.giorno),'Incasso preso da Passepartout, cassa non contata'); }).join('')+'</section>';
   var vis=db.tutte?R.diff:R.diff.slice(0,8);
   h+='<section><h3>Differenze di cassa</h3>';
   if(R.piccoli.length) h+='<div class="dbav">Piccoli ammanchi la sera (fino a '+eur(soglia)+'): '+R.piccoli.length+(R.piccoli.length===1?' volta':' volte')+', '+sgn(dbSomma(R.piccoli,function(a){return a.v;}))+' in tutto.</div>';
@@ -6701,12 +6718,12 @@ function dbRigheMese(ym){
     var x=dbScheda(d), data=('0'+g).slice(-2)+'/'+ym.slice(5,7)+'/'+ym.slice(0,4);
     if(!x){ righe.push([data,null,null,null,null,null,null,null,null, d===oggi?'da chiudere':db.pp[d]?'chiuso':'nessuna chiusura']); continue; }
     if(x.pp){ tot[0]=r2(tot[0]+x.pp.i); tot[4]=r2(tot[4]+r2(x.pp.i-x.pp.f)); righe.push([data,x.pp.i,null,null,null,r2(x.pp.i-x.pp.f),null,null,null,'solo Passepartout: POS e altri '+eur(x.pp.f)]); continue; }
-    var c=dbCompleta(x), e=c?x:(x.pranzo||{});
+    var c=dbCompleta(x), sp=dbSeraPP(x), e=c?x:sp?{corrispettivi:sp.i}:(x.pranzo||{});
     var sum=function(a){ return dbSomma(a||[],function(u){ return u.importo; }); };
-    var val=[e.corrispettivi,e.pos,e.satispay,e.altri,c?x.contantiIncassati:null,sum(x.uscite),sum(x.acconti),x.mance];
+    var val=[e.corrispettivi,e.pos,e.satispay,e.altri,c?x.contantiIncassati:sp?r2(sp.i-sp.f):null,sum(x.uscite),sum(x.acconti),x.mance];
     val=val.map(function(v){ return v===undefined?null:v; });
     val.forEach(function(v,i){ tot[i]=r2(tot[i]+dbN(v)); });
-    righe.push([data].concat(val,[c?'completa':'incompleta (solo pranzo)']));
+    righe.push([data].concat(val,[c?'completa':sp?'sera da Passepartout: POS e altri '+eur(sp.f):'incompleta (solo pranzo)']));
   }
   var ult=righe.length;
   righe.push(['TOTALE'].concat(tot.map(function(v,i){ var L=String.fromCharCode(66+i); return {f:'SUM('+L+'2:'+L+ult+')', v:v}; })));
