@@ -1493,7 +1493,7 @@ body.consulta .who{font-size:0;}
 </div>
 
 <div class="foot">
-  <div id="appVer" style="font-weight:800">Quadra — versione v3.8</div>
+  <div id="appVer" style="font-weight:800">Quadra — versione v3.9</div>
 </div>
 </div>
 
@@ -2250,13 +2250,23 @@ function segnaLettura(e, scrivi){
   var n=new Date(), ora=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0');
   var prima=pspDi[curKey], cambiato=false;
   var nuovo={totale:e.totale, fuori:e.fuori, annulli:e.annulli, sconti:e.sconti, ora:ora};
+  /* scontrini, fatture e proforma: tutti e tre o niente. Servono solo alla Dashboard */
+  if([e.scontrini,e.fatture,e.proforma].every(function(v){ return typeof v==='number' && isFinite(v) && v>=0 && v<1e6; })){
+    nuovo.scontrini=r2(e.scontrini); nuovo.fatture=r2(e.fatture); nuovo.proforma=r2(e.proforma);
+  }
+  if(prima && prima.totale===nuovo.totale && typeof prima.coperti==='number') nuovo.coperti=prima.coperti;
   if(!prima || prima.totale!==nuovo.totale || prima.fuori!==nuovo.fuori ||
-     prima.annulli!==nuovo.annulli || prima.sconti!==nuovo.sconti){ pspDi[curKey]=nuovo; cambiato=true; }
+     prima.annulli!==nuovo.annulli || prima.sconti!==nuovo.sconti || (nuovo.proforma!==undefined && (prima.proforma!==nuovo.proforma || prima.scontrini!==nuovo.scontrini))){ pspDi[curKey]=nuovo; cambiato=true; }
   var v=e.totale.toFixed(2);
   if(scrivi && $('fCorr').value!==v){ corrLetto[curKey]={v:v, ora:ora}; $('fCorr').value=v; cambiato=true; }
   return cambiato;
 }
 
+/* i coperti arrivano qualche secondo dopo: vanno solo sulla lettura di quel giorno con quel totale */
+function riceviCoperti(e){
+  if(!e || typeof e.coperti!=='number' || e.coperti!==Math.round(e.coperti) || e.coperti<0 || e.coperti>5000) return;
+  Object.keys(pspDi).forEach(function(k){ if(k.indexOf(e.data)>=0 && pspDi[k] && pspDi[k].totale===e.totale) pspDi[k].coperti=e.coperti; });
+}
 /* ---- lettura a richiesta: una fotografia quando si preme il tasto ---- */
 var inLettura=null, esitoDi={}, lettT=null;
 /* corrispettivi e POS si leggono col tasto, che sta al posto della casella:
@@ -4970,6 +4980,7 @@ $('fCorr').oninput=function(){
   recalc();
 };
 if(aRichiesta()) window.quadraHost.onEsito(riceviEsito);
+if(aRichiesta() && window.quadraHost.onCoperti) window.quadraHost.onCoperti(riceviCoperti);
 if(lettore()){
   window.quadraHost.onLetto(riceviLettura);
   setInterval(chiediLettura,15000);
@@ -6143,6 +6154,9 @@ function costruisciScheda(giorno,sera,pranzo,mance){
     correzioni: aPrima(pranzo,'pranzo').concat(aPrima(sera,'sera'))
   };
   if(agg) scheda.riserva=agg;        /* solo quando c'è: le schede vecchie non cambiano */
+  var q=sera && sera.psp;            /* come i giorni caricati dai video: stesse voci */
+  if(q && typeof q.proforma==='number') q=ppGiorno({i:q.totale, f:q.fuori, c:q.coperti, s:q.scontrini, ft:q.fatture, p:q.proforma, sc:q.sconti}); else q=null;
+  if(q) scheda.passepartout=q;
   return scheda;
 }
 /* legge solo dal server: con i dati parziali della memoria locale si scriverebbero schede sbagliate */
@@ -6313,6 +6327,8 @@ function ppScheda(d){
   var r=db.usaPP && db.pp[d]; if(!r || !(r.i>0)) return null;
   return {giorno:d, stato:'passepartout', pp:r, corrispettivi:r.i, pos:null, satispay:null, altri:null, contantiIncassati:null, differenza:null, mance:null, pranzo:null};
 }
+/* i dati di Passepartout di un giorno: quelli caricati a mano, altrimenti quelli letti dalla cassa */
+function dbPsp(d){ var x=db.schede[d]; return (db.usaPP && db.pp[d]) || (x && x.passepartout && ppGiorno(x.passepartout)) || null; }
 function dbScheda(d){ return db.schede[d] || ppScheda(d); }
 function dbGiorni(){ var o={}; Object.keys(db.schede).concat(Object.keys(db.pp)).forEach(function(d){ o[d]=1; }); return Object.keys(o).sort(); }
 /* si può confrontare solo un periodo dove non manca niente */
@@ -6344,14 +6360,14 @@ var DBDIV={
   serv:{t:'Servizio', a:'Sera', b:'Pranzo', n:'Solo il totale'}
 };
 function dbParti(x,div){
-  var tot=dbIncasso(x), r=db.pp[x.giorno], s=dbCompleta(x)?x:(x.pranzo||{});
+  var tot=dbIncasso(x), r=dbPsp(x.giorno), s=dbCompleta(x)?x:(x.pranzo||{});
   if(div==='pag'){
     if(x.pp) return {a:x.pp.f, b:r2(x.pp.i-x.pp.f), n:0};
     if(s.pos===null || s.pos===undefined) return {a:0,b:0,n:tot};
     var e=Math.min(tot,r2(s.pos+dbN(s.satispay)+dbN(s.altri))); return {a:e, b:r2(tot-e), n:0};
   }
   if(div==='doc'){
-    if(!db.usaPP || !r || r.p===undefined || !dbCompleta(x)) return {a:0,b:0,n:tot};
+    if(!r || r.p===undefined || !dbCompleta(x)) return {a:0,b:0,n:tot};
     var p=Math.min(tot,r.p); return {a:r2(tot-p), b:p, n:0};
   }
   if(!dbCompleta(x)) return {a:0,b:tot,n:0};
@@ -6413,7 +6429,7 @@ function dbCalcola(){
   R.ppTot=dbSomma(R.ppGiorni,function(d){ return db.pp[d].i; });
   R.quadra=giorni.length-R.pp.length;
   R.eccedenze=dbSomma(piene,function(x){ return Math.max(0,dbN(x.differenza)); });
-  R.coperti=giorni.length && giorni.every(function(x){ return db.usaPP && db.pp[x.giorno] && db.pp[x.giorno].c>0; }) ? dbSomma(giorni,function(x){ return db.pp[x.giorno].c; }) : null;
+  R.coperti=giorni.length && piene.length && piene.every(function(x){ var r=dbPsp(x.giorno); return r && r.c>0; }) ? dbSomma(piene,function(x){ return dbPsp(x.giorno).c; }) : null;
   R.settimana=[1,2,3,4,5,6,0].map(function(w){
     var a=piene.filter(function(x){ return dbDow(x.giorno)===w; });
     return {k:SETT[w], n:a.length, v:a.length ? dbSomma(a,dbIncasso)/a.length : null};
@@ -6464,7 +6480,7 @@ function dbDettaglio(d){
   if(c) h+=dbRiga('Fondo iniziale',aE(x.fondoIniziale))+dbRiga('Prelevato',aE(x.prelevato))+dbRiga('Fondo lasciato',aE(x.fondoLasciato))+
            dbRiga('Atteso',aE(x.atteso))+dbRiga('Contato',aE(x.contato));
   var sd=function(v){ return v===null||v===undefined?'—':(Math.abs(v)<0.005?'✓':sgn(v)); };
-  var rp=db.usaPP && db.pp[d];
+  var rp=dbPsp(d);
   if(rp && c){
     var sp=function(k,v){ return v===undefined?'':dbRiga(k,dbE(v)); };
     h+=sp('Scontrini',rp.s)+sp('Fatture',rp.ft)+sp('Proforma',rp.p)+(rp.c===undefined?'':dbRiga('Coperti',dbGrandi(rp.c)));
@@ -6530,7 +6546,7 @@ function dbSezIncassi(R,oggi){
   var D=DBDIV[db.div], v=R.div, h='<section>';
   h+='<div class="dbbig" id="dbInc">'+dbTondo(R.incasso)+'</div><div class="dbsotto">'+
      (R.media===null?'Nessuna giornata chiusa':'<b>'+R.piene.length+'</b> '+(R.piene.length===1?'giorno aperto':'giorni aperti')+', in media <b id="dbMed">'+dbTondo(R.media)+'</b> al giorno')+
-     (R.coperti?'<br><b>'+dbGrandi(R.coperti)+'</b> coperti, circa <b>'+dbTondo(R.incasso/R.coperti)+'</b> a testa':'')+'</div>'+
+     (R.coperti?'<br><b>'+dbGrandi(R.coperti)+'</b> coperti, circa <b>'+dbTondo(dbSomma(R.piene,dbIncasso)/R.coperti)+'</b> a testa':'')+'</div>'+
      (R.confronto.t?'<div class="dbconf '+(R.confronto.s>0?'su':R.confronto.s<0?'giu':'')+'">'+R.confronto.t+'</div>':'')+
      (R.annoPrima?'<div class="dbconf '+(R.annoPrima.s>0?'su':'giu')+'" id="dbAnnoPrima">'+R.annoPrima.t+'</div>':'')+
      dbInterruttore(R)+'</section>';
@@ -6544,13 +6560,13 @@ function dbSezIncassi(R,oggi){
      '<div class="dbtutto" aria-hidden="true">'+parti.map(function(p){ return '<span class="dbc'+p[0]+'" style="flex:'+p[2]+' 1 0"></span>'; }).join('')+'</div>'+
      parti.map(function(p){
        var sotto='';
-       if(p[0]==='n') sotto=v.senza+(v.senza===1?' giorno':' giorni')+(db.div==='doc'?(db.usaPP?' di Quadra: per dividerli carica anche quei giorni da Passepartout.':': la proforma si vede accendendo Passepartout.'):db.div==='serv'?' senza la chiusura del pranzo.':' senza il totale del POS.');
+       if(p[0]==='n') sotto=v.senza+(v.senza===1?' giorno':' giorni')+(db.div==='doc'?(db.usaPP?' senza i dati di Passepartout: si aggiungono con Carica storico.':': la proforma si vede accendendo Passepartout.'):db.div==='serv'?' senza la chiusura del pranzo.':' senza il totale del POS.');
        else if(db.div==='pag' && p[0]==='a'){
          var sat=dbSomma(R.giorni,function(x){ return x.pp?0:dbN((dbCompleta(x)?x:x.pranzo||{}).satispay); });
          if(sat>0) sotto='di cui Satispay '+dbE(sat)+(R.pp.length?', nei giorni di Quadra':'');
        }
        else if(db.div==='doc' && p[0]==='a'){
-         var ft=dbSomma(R.giorni,function(x){ var r=db.pp[x.giorno]; return r&&dbCompleta(x)&&r.ft||0; });
+         var ft=dbSomma(R.giorni,function(x){ var r=dbPsp(x.giorno); return r&&dbCompleta(x)&&r.ft||0; });
          if(ft>0) sotto='di cui fatture '+dbE(ft);
        }
        return '<div class="dbvoce"><i class="dbc'+p[0]+'"></i><span>'+p[1]+(sotto?'<small>'+sotto+'</small>':'')+'</span><b>'+dbTondo(p[2])+'</b><em>'+perc(p)+'</em></div>';
