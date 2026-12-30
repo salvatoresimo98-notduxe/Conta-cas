@@ -704,6 +704,28 @@ html.apre body{overflow:hidden;}
 #apre button.p{background:var(--ink);color:var(--su);border-color:var(--ink);}
 @keyframes apregira{to{transform:rotate(360deg);}}
 @media (prefers-reduced-motion:reduce){#apre i{animation-duration:3s;}}
+/* ============ caricamenti ============ */
+@keyframes compare{from{opacity:0;}}
+@keyframes sale{from{opacity:0;transform:translateY(12px);}}
+@keyframes pulsa{to{opacity:.45;}}
+@keyframes corre{from{transform:translateX(-100%);}to{transform:translateX(320%);}}
+#dash,#archive,#accArc,#uscArc,#manArc,#arkView,#aprDet{animation:compare .18s ease-out;}
+#archive .gbox,#accArc .gbox,#uscArc .gbox,#manArc .gbox,#arkView .gbox,#aprDet .gbox{animation:sale .24s cubic-bezier(.2,.8,.3,1);}
+.fresco{animation:compare .26s ease-out;}
+#dbBody.fresco .dbcards>*,#dbBody.fresco>.dbc{animation:sale .3s cubic-bezier(.2,.8,.3,1);}
+.osso{display:block;background:var(--rule);border-radius:7px;animation:pulsa .8s ease-in-out infinite alternate;}
+.ossor{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:13px 2px;border-bottom:1px solid var(--rule);}
+.ossob{display:flex;align-items:flex-end;gap:4px;height:120px;margin-top:14px;}
+.ossob .osso{flex:1;border-radius:4px 4px 0 0;}
+#filo{position:fixed;top:0;left:0;right:0;height:3px;z-index:109;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .25s;}
+#filo.su{opacity:1;transition-delay:.12s;}
+#filo::after{content:'';position:absolute;inset:0 auto 0 0;width:32%;background:var(--amber);border-radius:3px;}
+#filo.su::after{animation:corre 1.1s ease-in-out infinite;}
+.dbtop h2{position:relative;}
+body.agg .dbtop h2::after{content:'aggiorno…';position:absolute;left:1px;top:100%;margin-top:-1px;line-height:1;font-size:.7rem;font-weight:600;color:var(--soft);animation:compare .3s ease-out .3s backwards;}
+body.consulta .cols,body.consulta #capoScheda{transition:opacity .22s ease-out;}
+body.consulta.attesa .cols,body.consulta.attesa #capoScheda,body.consulta.attesa #ora{opacity:0;transition:none;pointer-events:none;}
+@media (prefers-reduced-motion:reduce){#dash,#archive,#accArc,#uscArc,#manArc,#arkView,#aprDet,.gbox,.fresco,#dbBody.fresco .dbcards>*,#dbBody.fresco>.dbc{animation:none !important;}.osso{animation:none;}#filo.su::after{animation-duration:3s;}}
 body.consulta #segC{display:none !important;}
 body.consulta #temaB{display:flex;}
 #temaB button{display:flex;align-items:center;justify-content:center;width:40px;height:34px;padding:0;}
@@ -1105,6 +1127,7 @@ body.consulta .who{font-size:0;}
   </div>
 </div>
 
+<div id="filo" aria-hidden="true"></div>
 <div id="apre" role="status">
   <strong>Quadra</strong><i aria-hidden="true"></i><span id="apreTxt">Sincronizzo…</span>
   <div><button type="button" class="p hide" id="apreRip">Riprova</button><button type="button" class="hide" id="apreLo">Apri con gli ultimi dati salvati</button></div>
@@ -1412,7 +1435,7 @@ body.consulta .who{font-size:0;}
 </div>
 
 <div class="foot">
-  <div id="appVer" style="font-weight:800">Quadra — versione v3.6</div>
+  <div id="appVer" style="font-weight:800">Quadra — versione v3.7</div>
 </div>
 </div>
 
@@ -1421,7 +1444,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.18.0/fireba
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence }
   from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
-         doc, getDoc, setDoc, deleteDoc, collection, onSnapshot, getDocs,
+         doc, getDoc, setDoc, deleteDoc, collection, onSnapshot, getDocs, getDocsFromCache,
          query, orderBy, limit, startAt, endAt, serverTimestamp, getDocFromServer }
   from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js';
 
@@ -1557,9 +1580,45 @@ var calc={}, chiusura={keep:{},take:{},keepTot:0,takeTot:0,inRange:true};
    finiscono i dati. La cache locale di Firestore garantisce che
    il salvataggio funzioni anche con la rete assente.            */
 function docId(k){ return k.replace(/[:\/]/g,'_'); }
+/* ---- caricamenti: prima quello che c'è già sul dispositivo, poi il server ----
+   Il filo in alto resta acceso finché i dati non sono quelli del server. */
+var filoN=0;
+function filo(su){ filoN=Math.max(0,filoN+(su?1:-1)); $('filo').classList.toggle('su',filoN>0); document.body.classList.toggle('agg',filoN>0); }
+function fresco(id){ var e=$(id); e.classList.remove('fresco'); void e.offsetWidth; e.classList.add('fresco'); }
+async function dalTelefono(q){
+  try{ var s=await withTimeout(getDocsFromCache(q),3000,null), out=[]; if(s) s.forEach(function(d){ out.push({id:d.id, d:d.data()}); }); return out; }
+  catch(e){ return []; }
+}
+function ossaRighe(n){
+  var h=''; for(var i=0;i<(n||7);i++) h+='<div class="ossor"><span class="osso" style="width:'+(38+(i*17)%30)+'%;height:14px"></span><span class="osso" style="width:64px;height:14px"></span></div>';
+  return '<div aria-busy="true" aria-label="Caricamento">'+h+'</div>';
+}
+/* sul telefono, aprendo un check, le letture che servono partono tutte insieme:
+   una dopo l'altra erano secondi di attesa. Sulla cassa non cambia niente. */
+var pronte={v:{},fino:0};
+function leggiDoc(id){
+  var p=performance.now()<pronte.fino && pronte.v[id];
+  return p || getDoc(doc(fbDb,'kv',id));
+}
+function preparaLetture(){
+  pronte={v:{},fino:0};
+  if(!consulta() || !consVede) return;
+  var k=[key(cassa,date,turno),'fondo:'+cassa,'fondo:bar',key('bar',date,turno),key('principale',date,'pranzo')];
+  if(isCapo) k.push(key(cassa,date,'apertura'),key(cassa,date,'pomeriggio'));
+  k.forEach(function(x){ var id=docId(x); if(pronte.v[id]) return;
+    var p=getDoc(doc(fbDb,'kv',id)); p.catch(function(){}); pronte.v[id]=p; });
+  pronte.fino=performance.now()+4000;
+}
+var attesaT=null;
+function attesaCheck(su){
+  clearTimeout(attesaT);
+  var era=document.body.classList.contains('attesa');
+  if(su!==era){ document.body.classList.toggle('attesa',su); filo(su); }
+  if(su) attesaT=setTimeout(function(){ attesaCheck(false); },6000);   /* in ogni caso non resta coperto */
+}
 var store={
   get:async function(k){
-    try{ var d=await getDoc(doc(fbDb,'kv',docId(k))); return d.exists()? d.data().v : null; }
+    try{ var d=await leggiDoc(docId(k)); return d.exists()? d.data().v : null; }
     catch(e){ return null; }
   },
   set:async function(k,v,copia){
@@ -1579,7 +1638,7 @@ var store={
    un errore di rete non deve diventare, in silenzio, "nessun fondo". */
 async function readDocSafe(k,tries,gap){
   for(var i=0;i<tries;i++){
-    try{ var d=await getDoc(doc(fbDb,'kv',docId(k))); return {ok:true, v:d.exists()? d.data().v : null}; }
+    try{ var d=await leggiDoc(docId(k)); return {ok:true, v:d.exists()? d.data().v : null}; }
     catch(e){ if(i<tries-1) await new Promise(function(r){ setTimeout(r,gap); }); }
   }
   return {ok:false, v:null};
@@ -1592,9 +1651,10 @@ function parseFondo(raw){
 /* Il fondo giusto è quello dell'ultima chiusura serale salvata. Il documento
    fondo:<cassa> ne è solo una copia: se è rimasto indietro (salvataggio
    interrotto, rete assente) si ricostruisce dai check serali più recenti. */
-async function readFondo(c){
+async function readFondo(c,basta){
   var r=await readDocSafe('fondo:'+c,1,0);
   var f=parseFondo(r.v);
+  if(basta) return {ok:r.ok, v:senzaSpenti(f)};
   var srcs = c==='bar'
     ? [{c:'bar',k:'keep',t:'keepTot'},{c:'principale',k:'keepB',t:'keepTotB'}]
     : [{c:'principale',k:'keep',t:'keepTot'}];
@@ -3398,7 +3458,7 @@ function restoreDraft(st){
 }
 
 /* ===================== caricamento ===================== */
-var giroCarico=0;
+var giroCarico=0, caricato=null;
 async function load(){
   stashDraft();                                  /* conserva ciò che si stava compilando */
   /* se intanto parte un altro caricamento, questo si ferma: vale solo l'ultimo */
@@ -3407,6 +3467,7 @@ async function load(){
   var C=CASSE[cassa], full=C.full;
   curKey=draftKey(cassa,date,turno);
   mostraTorna();
+  preparaLetture(); caricato=null;
   $('msg').textContent='';
   qty={}; monErr={}; uscite=[]; targetOverride=null; targetOverrideB=null; savedBy=''; prefillLabel=''; manceSaved=0;
   integ={ principale:{src:'riserva',qty:{}}, bar:{src:'altra',qty:{}} };
@@ -3422,12 +3483,13 @@ async function load(){
 
   /* ultimo fondo lasciato in ciascuna cassa */
   lastFondo=null; lastFondoBar=null; fondoErr=false;
-  var lf=await readFondo(cassa);
+  var svelto=vistaChiusa && consulta();
+  var lf=await readFondo(cassa,svelto);
   if(mio!==giroCarico) return;
   if(!lf.ok) fondoErr=true;
   lastFondo=lf.v;
   if(full){
-    var lb=await readFondo('bar');
+    var lb=await readFondo('bar',svelto);
     if(mio!==giroCarico) return;
     if(!lb.ok) fondoErr=true;
     lastFondoBar=lb.v;
@@ -3495,6 +3557,7 @@ async function load(){
 
   var raw=await store.get(key(cassa,date,turno));
   if(mio!==giroCarico) return;
+  caricato=raw;
   if(raw){
     try{
       var e=JSON.parse(raw);
@@ -3538,7 +3601,7 @@ async function load(){
   renderGuided();
   if(liveHist) watchCurrent();
   watchMance(); watchRis();
-  caricando=false; renderCapo(); chiediLettura();
+  caricando=false; renderCapo(); chiediLettura(); attesaCheck(false);
   renderSat(); satAvviso();
   if(locked && turno==='sera' && isFull()){ satRicorda(date); satControllaDopo(date); }
 }
@@ -4555,7 +4618,7 @@ function histRow(h, onPick, grouped){
     /* dall'archivio il PIN è già stato chiesto; dagli ultimi check serve per i giorni passati */
     if(onPick) apriPassato(); else if(!(await permessoGiorno(h.d))) return;
     cassa=h.c; date=h.d; turno=h.t;
-    if(consulta()){ consVede=true; vistaConsulta(); }
+    if(consulta()){ consVede=true; vistaConsulta(); attesaCheck(true); if(onPick) onPick(); window.scrollTo(0,0); load(); return; }
     if(onPick) onPick();
     load(); window.scrollTo({top:0,behavior:'smooth'});
   };
@@ -4599,14 +4662,20 @@ async function arcCarica(){
   if(arcVecchiDi===io && Date.now()-arcVecchiAt<600000) return;
   var fino=hist.reduce(function(m,h){ return h.d<m ? h.d : m; },'9999-12-31'), nuovi=[];
   arcNota=' · cerco i più vecchi…'; renderArchive();
+  filo(true);
   try{
     var casse=isStaff?['bar']:['principale','bar'];
-    var p=await Promise.all(casse.map(function(c){
-      return aLeggi(query(collection(fbDb,'kv'), orderBy('__name__'), startAt('chk_'+c+'_'), endAt('chk_'+c+'_'+fino+'\uf8ff'))); }));
+    var qq=casse.map(function(c){ return query(collection(fbDb,'kv'), orderBy('__name__'), startAt('chk_'+c+'_'), endAt('chk_'+c+'_'+fino+'\uf8ff')); });
+    if(arcVecchiDi!==io){
+      var qui=[]; (await Promise.all(qq.map(dalTelefono))).forEach(function(l){ l.forEach(function(x){ var h=arcDaCheck(x.id,x.d.v); if(h) qui.push(h); }); });
+      if(qui.length){ arcVecchi=qui; arcVecchiDi=io; renderArchive(); }
+    }
+    var p=await Promise.all(qq.map(aLeggi));
     p.forEach(function(l){ l.forEach(function(x){ var h=arcDaCheck(x.id,x.d.v); if(h) nuovi.push(h); }); });
     if(!fbAuth.currentUser || fbAuth.currentUser.uid!==io) return;
     arcVecchi=nuovi; arcVecchiDi=io; arcVecchiAt=Date.now(); arcNota='';
   }catch(x){ console.warn('storico:',x&&x.message||x); arcNota=' · serve la rete per vedere i più vecchi'; }
+  finally{ filo(false); }
   var su=$('arcBody').scrollTop; renderArchive(); $('arcBody').scrollTop=su;
 }
 function renderArchive(){
@@ -4639,7 +4708,7 @@ function renderArchive(){
    all'apertura di uno dei due archivi, e solo gli ultimi giorni.
    La cache dura qualche minuto, così riaprire non ricarica.        */
 var ARCH_GIORNI=90;
-async function ensureArchive(){
+async function ensureArchive(mostra){
   if(Date.now()-kvCacheAt < 5*60*1000 && Object.keys(kvCache).length) return;
   var da=shift(today(),-ARCH_GIORNI);
   try{
@@ -4648,6 +4717,10 @@ async function ensureArchive(){
                 startAt('chk_principale_'+da),
                 endAt('chk_principale_\uf8ff'),
                 limit(400));
+    if(mostra){
+      if(!Object.keys(kvCache).length) (await dalTelefono(q)).forEach(function(x){ kvCache[x.id]=x.d.v; });
+      if(Object.keys(kvCache).length) mostra();
+    }
     var snap=await getDocs(q);
     kvCache={};
     snap.forEach(function(d){ kvCache[d.id]=d.data().v; });
@@ -4739,22 +4812,30 @@ function renderAccArc(){
   });
   body.innerHTML=h; body.scrollTop=0;
 }
+/* sagoma, poi quello che c'è sul dispositivo, poi il server: se non cambia niente non si ridisegna */
+async function apriArc(b,disegna){
+  var corpo=$(b+'Body'), conta=$(b+'Count'), prima=null;
+  corpo.innerHTML=ossaRighe(); conta.textContent=''; filo(true);
+  try{
+    await ensureArchive(function(){ disegna(); fresco(b+'Body'); prima=JSON.stringify(collectUscite()); conta.textContent+=' · aggiorno…'; });
+  } finally{ filo(false); }
+  var su=corpo.scrollTop;
+  if(prima===null){ disegna(); fresco(b+'Body'); }
+  else if(prima!==JSON.stringify(collectUscite())){ disegna(); corpo.scrollTop=su; }
+  else conta.textContent=conta.textContent.replace(' · aggiorno…','');
+}
 $('accBtn').onclick=async function(){
   if(!(await requirePin())) return;
-  $('accBody').innerHTML='<div class="hempty">Caricamento…</div>';
-  $('accCount').textContent='';
   $('accArc').classList.remove('hide');
-  await ensureArchive(); renderAccArc();
+  await apriArc('acc',renderAccArc);
 };
 $('accClose').onclick=function(){ $('accArc').classList.add('hide'); };
 $('accArc').onclick=function(e){ if(e.target===$('accArc')) $('accArc').classList.add('hide'); };
 
 $('uscBtn').onclick=async function(){
   if(!(await requirePin())) return;
-  $('uscBody').innerHTML='<div class="hempty">Caricamento…</div>';
-  $('uscCount').textContent='';
   $('uscArc').classList.remove('hide');
-  await ensureArchive(); renderUsciteArc();
+  await apriArc('usc',renderUsciteArc);
 };
 $('uscClose').onclick=function(){ $('uscArc').classList.add('hide'); };
 $('uscArc').onclick=function(e){ if(e.target===$('uscArc')) $('uscArc').classList.add('hide'); };
@@ -4936,6 +5017,8 @@ function watchCurrent(){
   liveDoc = onSnapshot(doc(fbDb,'kv',id), function(d){
     if(!d.exists()) docVivo=null;
     else if(!d.metadata.hasPendingWrites) docVivo={id:id, v:d.data().v};
+    /* sul telefono, se è uguale a quello già a schermo, non si ricarica da capo */
+    if(d.exists() && consulta() && locked && caricato!==null && d.data().v===caricato) return;
     if(d.exists() && locked && !sbloccoInCorso && !d.metadata.hasPendingWrites) load();
   }, function(){});
 }
@@ -5548,10 +5631,11 @@ async function aprSave(skipped){
 async function openAprDet(h){
   $('adTitle').textContent=(h.t==='pomeriggio'?'Conteggio delle 17:45':'Apertura delle 10:30')+' · '+CASSE[h.c].nome;
   $('adSub').textContent=fmtD(h.d);
-  $('adBody').innerHTML='<div class="hempty">Caricamento…</div>';
+  $('adBody').innerHTML=ossaRighe(4);
   $('aprDet').classList.remove('hide');
   var raw=await store.get(key(h.c,h.d,h.t)), e=null;
   if(raw){ try{ e=JSON.parse(raw); }catch(x){} }
+  fresco('adBody');
   if(!e){ $('adBody').innerHTML='<div class="hempty">Dettaglio non disponibile.</div>'; return; }
   var who=whoName(e.by), when=hhmm(e.ts), b='';
   if(e.skipped){
@@ -5805,6 +5889,7 @@ function watchMance(){
   try{
     manceUnsub=onSnapshot(manceQuery(date), function(snap){
       mance=parseMance(snap); recalc();
+      if(consulta() && locked && !caricando && !$('cShare').classList.contains('hide')) $('shareTxt').textContent=buildSummary();
       if(!$('mancia').classList.contains('hide')) renderManList();
     }, function(){});
   }catch(e){}
@@ -5880,16 +5965,24 @@ var manArcCache=null, manArcAt=0;
 async function openManArc(){
   if(!(await requirePin())) return;
   $('maCount').textContent='';
-  $('maBody').innerHTML='<div class="hempty">Caricamento…</div>';
+  $('maBody').innerHTML=ossaRighe();
   $('manArc').classList.remove('hide');
+  var prima=null;
   if(!manArcCache || Date.now()-manArcAt>2*60*1000){
+    var q=manceQuery(shift(today(),-366),shift(today(),1));
+    filo(true);
     try{
-      manArcCache=parseMance(await getDocs(manceQuery(shift(today(),-366),shift(today(),1))));
+      var qui=manArcCache || (await dalTelefono(q)).map(function(x){ var o=aJ(x.d.v); if(o) o.id=x.id; return o; }).filter(Boolean);
+      if(qui.length){ manArcCache=qui; renderManArc(); fresco('maBody'); prima=manImpronta(); $('maCount').textContent+=' · aggiorno…'; }
+      manArcCache=parseMance(await getDocs(q));
       manArcAt=Date.now();
     }catch(e){ manArcCache=manArcCache||[]; }
+    finally{ filo(false); }
   }
-  renderManArc();
+  if(prima!==null && prima===manImpronta()){ $('maCount').textContent=$('maCount').textContent.replace(' · aggiorno…',''); return; }
+  renderManArc(); if(prima===null) fresco('maBody');
 }
+function manImpronta(){ return JSON.stringify((manArcCache||[]).map(function(m){ return [m.id,m.imp,m['void']||0,m.by||'',m.ts||0,m.voidBy||'']; }).sort()); }
 function renderManArc(){
   var list=manArcCache||[], months={}, ann=0, n=0;
   list.forEach(function(m){
@@ -6002,11 +6095,11 @@ async function aLeggi(q){
   return out;
 }
 async function archivia_giorni(da,a,appena){
-  var chk=await aLeggi(query(collection(fbDb,'kv'), orderBy('__name__'),
-        startAt('chk_principale_'+da), endAt('chk_principale_'+a+'\uf8ff')));
-  var man=await aLeggi(query(collection(fbDb,'kv'), orderBy('__name__'),   /* senza tetto: nel recupero servono tutte */
-        startAt('mancia_'+da), endAt('mancia_'+a+'\uf8ff')));
-  var arc=await aLeggi(query(collection(fbDb,'archivio'), orderBy('__name__'), startAt(da), endAt(a)));
+  var tre=await Promise.all([
+    aLeggi(query(collection(fbDb,'kv'), orderBy('__name__'), startAt('chk_principale_'+da), endAt('chk_principale_'+a+'\uf8ff'))),
+    aLeggi(query(collection(fbDb,'kv'), orderBy('__name__'), startAt('mancia_'+da), endAt('mancia_'+a+'\uf8ff'))),   /* senza tetto: nel recupero servono tutte */
+    aLeggi(query(collection(fbDb,'archivio'), orderBy('__name__'), startAt(da), endAt(a)))]);
+  var chk=tre[0], man=tre[1], arc=tre[2];
   var giorni={}, vecchie={}, mance={}, oggi=servizioDate(), scritte=0;
   function metti(id,raw){
     var m=id.match(/^chk_principale_(\d{4}-\d{2}-\d{2})_(pranzo|sera)$/); if(!m) return;
@@ -6094,14 +6187,11 @@ function aDettaglio(x){
   return h;
 }
 async function archivioMostra(){
-  $('arkBody').innerHTML='<div class="vsd">Aggiorno le schede…</div>';
-  $('arkView').classList.remove('hide');
-  await archivioAggiorna({tutto:true});
-  try{
-    var tutte=await aLeggi(query(collection(fbDb,'archivio'), orderBy('__name__'), startAt('2020-01-01'), endAt('9999')));
+  var q=query(collection(fbDb,'archivio'), orderBy('__name__'), startAt('2020-01-01'), endAt('9999')), prima='';
+  var disegna=function(tutte,nota){
     tutte.reverse();
     var h=(archErrore?'<div class="tip">'+esc(archErrore)+'</div>':'')+'<div class="vsd">'+tutte.length+
-      (tutte.length===1?' scheda':' schede')+'. Tocca un giorno per vedere tutto.</div>';
+      (tutte.length===1?' scheda':' schede')+'. '+(nota||'Tocca un giorno per vedere tutto.')+'</div>';
     h+=tutte.slice(0,62).map(function(t,i){
       var x=t.d;
       return '<div class="arkg"><button type="button" data-i="'+i+'"><b>'+fmtD(x.giorno)+'</b><span>'+
@@ -6109,7 +6199,19 @@ async function archivioMostra(){
         '</span></button><div class="hide">'+aDettaglio(x)+'</div></div>';
     }).join('');
     $('arkBody').innerHTML=h;
+  };
+  $('arkBody').innerHTML=ossaRighe();
+  $('arkView').classList.remove('hide');
+  filo(true);
+  try{
+    var qui=await dalTelefono(q);
+    if(qui.length){ prima=JSON.stringify(qui); disegna(qui,'Aggiorno le schede…'); fresco('arkBody'); }
+    await archivioAggiorna({tutto:true});
+    var tutte=await aLeggi(q), su=$('arkBody').scrollTop;
+    if(prima && prima===JSON.stringify(tutte) && !archErrore){ $('arkBody').querySelector('.vsd').textContent=tutte.length+(tutte.length===1?' scheda':' schede')+'. Tocca un giorno per vedere tutto.'; }
+    else { disegna(tutte); if(prima) $('arkBody').scrollTop=su; else fresco('arkBody'); }
   }catch(x){ $('arkBody').innerHTML='<div class="tip">'+esc(archErrore||'Serve la connessione per vedere le schede.')+'</div>'; }
+  finally{ filo(false); }
 }
 $('arkBtn').onclick=async function(){
   if(isStaff) return;
@@ -6509,34 +6611,80 @@ function dbChiudi(){
   $('dash').classList.add('hide'); $('dbBody').innerHTML=''; db.schede={}; db.pp={}; db.giorno=null;
   document.body.classList.remove('dbaperta');
 }
+function dbSagoma(){
+  var o=function(w,h,m){ return '<span class="osso" style="width:'+w+';height:'+h+'px;margin-top:'+(m||0)+'px"></span>'; };
+  var barre=''; for(var i=0;i<24;i++) barre+='<span class="osso" style="height:'+(30+(i*37)%66)+'%"></span>';
+  var carta='<div class="dbc">'+o('45%',16)+ossaRighe(4)+'</div>';
+  $('dbBody').innerHTML='<div class="dbtop" aria-busy="true"><h2>Dashboard</h2><button type="button" class="dbx" data-a="esci" aria-label="Chiudi">×</button></div>'+
+    '<div class="dbnav" style="justify-content:center;min-height:54px">'+o('130px',16)+'</div>'+
+    '<div class="dbc">'+o('110px',12)+o('62%',38,10)+o('48%',14,12)+'</div>'+
+    '<div class="dbcards"><div class="dbc">'+o('55%',16)+'<div class="ossob">'+barre+'</div></div>'+carta+'</div>';
+}
+function dbQuery(){ return query(collection(fbDb,'archivio'), orderBy('__name__'), startAt('2000-01-01'), endAt('9999')); }
+function dbPieno(si){   /* sul dispositivo c'è l'archivio intero di questo account? */
+  var io=fbAuth.currentUser&&fbAuth.currentUser.uid;
+  try{ if(si) localStorage.setItem('quadra:archpieno',io); return !!io && localStorage.getItem('quadra:archpieno')===io; }catch(e){ return false; }
+}
+/* si apre subito con quello che c'è sul telefono; intanto si chiede al server e,
+   se qualcosa è cambiato, si aggiornano i numeri senza spostare la pagina */
+var dbGiro=0;
 async function dbApri(){
   if(isStaff) return;
-  if(!isCapo){
+  if(!isCapo && !senzaPin('Dashboard')){
     await loadPin();
     if(!pinData){ $('dashNota').textContent='Per la dashboard serve un PIN: impostalo in ⚙, o controlla la connessione.'; return; }
     if(!(await requirePin('Dashboard','Serve il PIN del titolare'))) return;
   }
-  db.vista='mese'; db.ym=servizioDate().slice(0,7); db.giorno=null; db.tutte=false;
+  var mio=++dbGiro, vivo=function(){ return mio===dbGiro && !$('dash').classList.contains('hide'); }, vista=null;
+  db.vista='mese'; db.ym=servizioDate().slice(0,7); db.giorno=null; db.tutte=false; db.cache=false;
   $('dash').classList.remove('hide'); document.body.classList.add('dbaperta'); $('dash').scrollTop=0;
-  $('dbBody').innerHTML='<div class="dbc">Carico l\'archivio…</div>';
-  dbFermo();
-  await archivioAggiorna();
+  dbSagoma(); dbFermo();
+  var metti=function(schede,pp,cache){
+    var s={}; schede.forEach(function(x){ s[x.id]=x.d; });
+    var ora=JSON.stringify([s,pp,!!cache,db.copia||0,archErrore]);
+    if(ora===vista) return;
+    var primo=vista===null; vista=ora; db.schede=s; db.pp=pp; db.cache=!!cache;
+    if(primo){
+      /* a inizio mese, se non c'è ancora niente, si parte dall'ultimo con dei dati */
+      var tutti=dbGiorni();
+      if(tutti.length && !dbDel(db.ym).length) db.ym=tutti[tutti.length-1].slice(0,7);
+    }
+    dbDisegna(); if(primo) fresco('dbBody');
+  };
+  filo(true);
   try{
-    var snap=await withTimeout(getDocs(query(collection(fbDb,'archivio'), orderBy('__name__'), startAt('2000-01-01'), endAt('9999'))),15000,null);
-    if(!snap) throw new Error('senza rete');
-    db.schede={}; snap.forEach(function(d){ db.schede[d.id]=d.data(); });
-    db.cache=!!(snap.metadata && snap.metadata.fromCache);
-    db.pp=await ppLeggi();
-    await dbLeggiCopia();
-    if($('dash').classList.contains('hide')) return;
-    /* a inizio mese, se non c'è ancora niente, si parte dall'ultimo con dei dati */
-    var tutti=dbGiorni();
-    if(tutti.length && !dbDel(db.ym).length) db.ym=tutti[tutti.length-1].slice(0,7);
-    dbDisegna();
+    if(dbPieno()){
+      var qui=await Promise.all([dalTelefono(dbQuery()),ppLeggi(true)]);
+      if(!vivo()) return;
+      if(qui[0].length) metti(qui[0],qui[1],false);
+    }
+    var leggi=async function(){
+      var r=await Promise.all([withTimeout(getDocs(dbQuery()),15000,null),ppLeggi(),dbLeggiCopia()]), l=[];
+      if(!r[0]) throw new Error('senza rete');
+      r[0].forEach(function(d){ l.push({id:d.id, d:d.data()}); });
+      var cache=!!(r[0].metadata && r[0].metadata.fromCache);
+      if(!cache) dbPieno(true);
+      if(vivo()) metti(l,r[1],cache);
+    };
+    if(vista===null) await leggi();
+    /* le schede appena ricontrollate all'apertura dell'app non si ricontrollano di nuovo */
+    if(vivo() && Date.now()-archUltimo>60000) await archivioAggiorna();
+    if(vivo()) await leggi();
   }catch(x){
     console.warn('dashboard:',x&&x.message||x);
+    if(!vivo()) return;
+    if(vista!==null){ db.cache=true; dbDisegna(); return; }
     $('dbBody').innerHTML='<div class="dbc">Non riesco a leggere l\'archivio: serve la connessione.<button type="button" class="dbfile" data-a="esci">Chiudi</button></div>';
-  }
+  } finally{ filo(false); }
+}
+/* la prima volta su un telefono l'archivio si scarica con calma, così poi si apre subito */
+async function dbScaldati(){
+  if(!consulta() || dbPieno()) return;
+  await new Promise(function(r){ setTimeout(r,2500); });
+  try{
+    if(!consulta() || dbPieno() || !fbAuth.currentUser) return;
+    await Promise.all([aLeggi(dbQuery()),ppDocs(true)]); dbPieno(true);
+  }catch(e){}
 }
 $('dashBtn').onclick=dbApri;
 $('dash').addEventListener('pointerdown',dbFermo);
@@ -6557,7 +6705,7 @@ $('dbBody').onclick=function(ev){
   else if(a==='tutte') db.tutte=!db.tutte;
   else if(a.indexOf('m:')===0){ db.vista='mese'; db.ym=a.slice(2); db.giorno=null; }
   else if(a.indexOf('g:')===0){ db.vista='mese'; db.giorno=a.slice(2); db.ym=db.giorno.slice(0,7); vai=true; }
-  dbDisegna();
+  dbDisegna(); if(a==='mese' || a==='anno' || a==='prima' || a==='dopo' || a.indexOf('m:')===0) fresco('dbBody');
   if(vai && $('dbDet')) $('dbDet').scrollIntoView({behavior:'smooth',block:'nearest'});
 };
 
@@ -6589,11 +6737,11 @@ function ppGiorni(v){
 }
 async function ppDocs(server){
   var q=query(collection(fbDb,'kv'), orderBy('__name__'), startAt('pp_'), endAt('pp_\uf8ff'));
-  return (server ? await aLeggi(q) : await aLeggiTutto(q)).filter(function(x){ return /^pp_\d{4}-\d{2}$/.test(x.id); });
+  return (server==='qui' ? await dalTelefono(q) : server ? await aLeggi(q) : await aLeggiTutto(q)).filter(function(x){ return /^pp_\d{4}-\d{2}$/.test(x.id); });
 }
-async function ppLeggi(){
+async function ppLeggi(qui){
   var out={};
-  try{ (await ppDocs(false)).forEach(function(x){ var g=ppGiorni(x.d.v); Object.keys(g).forEach(function(d){ if(d.slice(0,7)===x.id.slice(3)) out[d]=g[d]; }); }); }
+  try{ (await ppDocs(qui?'qui':false)).forEach(function(x){ var g=ppGiorni(x.d.v); Object.keys(g).forEach(function(d){ if(d.slice(0,7)===x.id.slice(3)) out[d]=g[d]; }); }); }
   catch(e){ console.warn('passepartout:',e&&e.message||e); }
   return out;
 }
@@ -7007,6 +7155,7 @@ onAuthStateChanged(fbAuth, async function(user){
   satGiro();
   archivioAggiorna();
   dbNotaCopia();
+  dbScaldati();
   ntfAvvio();
 });
 })();
