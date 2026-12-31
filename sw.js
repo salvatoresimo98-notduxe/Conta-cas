@@ -1,7 +1,7 @@
 /* Quadra — service worker
    IMPORTANTE: incrementa VERSION a ogni modifica dell'app,
    altrimenti il tablet continuerà a mostrare la versione vecchia. */
-const VERSION = 'v1.4-20261231';
+const VERSION = 'v1.5-20261231';
 const CACHE = 'conta-cassa-' + VERSION;
 const FISSI = 'quadra-fissi-1';      // pezzi esterni con la versione nell'indirizzo: non cambiano mai
 
