@@ -944,6 +944,11 @@ body.consulta .who{font-size:0;}
         <div class="pinbtns"><button id="arkBtn">Controlla le schede</button></div>
         <div class="vsd" id="arkMsg">Una scheda per giornata, scritta da sola.<span class="conpin"> Serve il PIN.</span></div>
       </div>
+      <div id="vsVer">
+        <div class="vsl" style="margin-top:18px">Versioni</div>
+        <div class="vsd" id="verQui"></div>
+        <div class="vsd" id="verPc"></div>
+      </div>
     </div>
   </div>
 </div>
@@ -1493,7 +1498,8 @@ body.consulta .who{font-size:0;}
 </div>
 
 <div class="foot">
-  <div id="appVer" style="font-weight:800">Quadra — versione v3.10</div>
+  <div id="appVer" style="font-weight:800">Quadra — versione v1.1</div>
+  <div id="pcVer" class="hide"></div>
 </div>
 </div>
 
@@ -2216,6 +2222,26 @@ $('aAdd').onclick=function(){
    Solo nel programma per PC: Quadra.exe guarda la Chiusura giornaliera e passa
    qui data e totale. Quello che si scrive a mano non viene mai sovrascritto.   */
 var corrLetto={}, corrMano={}, letturaNota='', caricando=false;
+/* numero del programma sul PC della cassa: lo dice il programma (dalla 1.7.3) e resta scritto in ogni chiusura,
+   così si vede anche dagli altri dispositivi. Serve solo a leggerlo: non cambia niente nei conti */
+function progBuono(v){ return typeof v==='string' && /^\d{1,3}(\.\d{1,3}){1,3}$/.test(v) ? v : ''; }
+function progQui(){ return window.quadraHost ? progBuono(window.quadraHost.versione) : ''; }
+function progTesto(){ return progQui() || '1.7.2 o precedente'; }
+async function renderNumeri(){
+  $('verQui').textContent=$('appVer').textContent.replace(' — versione ',' ');
+  if(window.quadraHost){ $('verPc').textContent='Programma di questo PC: '+progTesto(); return; }
+  $('verPc').textContent='Programma del PC di cassa: cerco…';
+  var oggi=servizioDate(), k=[];
+  for(var i=0;i<7;i++) ['sera','pranzo'].forEach(function(t){ k.push({d:shift(oggi,-i),t:t}); });
+  var v=await Promise.all(k.map(function(x){ return withTimeout(store.get(key('principale',x.d,x.t)),8000,null); }));
+  for(var j=0;j<k.length;j++){
+    var e=null; try{ e=JSON.parse(v[j]); }catch(err){}
+    var p=e && progBuono(e.prog);
+    if(p){ $('verPc').textContent='Programma del PC di cassa: '+p+' (chiusura '+(k[j].t==='sera'?'della sera':'del pranzo')+' del '+(+k[j].d.slice(8))+'/'+(+k[j].d.slice(5,7))+')'; return; }
+  }
+  $('verPc').textContent='Programma del PC di cassa: si vede qui dalla prima chiusura fatta con la 1.7.3 o una più nuova.';
+}
+if(window.quadraHost){ $('pcVer').textContent='Programma PC '+progTesto(); $('pcVer').classList.remove('hide'); }
 function aRichiesta(){ return !!(window.quadraHost && window.quadraHost.leggiOra && window.quadraHost.onEsito); }
 /* lettura continua: resta solo per il programma PC non ancora aggiornato */
 function lettore(){ return !aRichiesta() && !!(window.quadraHost && window.quadraHost.leggi && window.quadraHost.onLetto); }
@@ -3740,6 +3766,7 @@ async function doSave(){
   }
 
   if(calc.ris) p.ris=calc.ris;
+  if(progQui()) p.prog=progQui();
   if(calc.full){
     if(!accDentro(savedDoc)) p.accFuori=true;
     p.uscite=uscite; p.fondoP=calc.fondoP; p.fondoB=calc.fondoB;
@@ -4564,7 +4591,7 @@ function renderViewSet(){
 }
 $('viewBtn').onclick=async function(){
   $('pinMsg').textContent='';
-  renderViewSet(); await loadPin(); renderPinSet(); renderDevSet(); renderBarSet(); renderTagliSet(); renderMoneteSet(); renderChiusoSet(); renderSoglia(); $('viewSet').classList.remove('hide');
+  renderViewSet(); await loadPin(); renderPinSet(); renderDevSet(); renderBarSet(); renderTagliSet(); renderMoneteSet(); renderChiusoSet(); renderSoglia(); renderNumeri(); $('viewSet').classList.remove('hide');
 };
 $('vsClose').onclick=function(){ $('viewSet').classList.add('hide'); };
 $('viewSet').onclick=function(e){ if(e.target===$('viewSet')) $('viewSet').classList.add('hide'); };
@@ -6304,7 +6331,7 @@ $('arkBody').onclick=function(ev){
    entra nell'incasso il solo pranzo. Un giorno senza chiusure non vale zero: è mancante. */
 var MESI=['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
 var SETT=['dom','lun','mar','mer','gio','ven','sab'];
-var db={sez:'incassi', div:'pag', usaPP:true, lista:false, schede:{}, pp:{}, vista:'mese', ym:'', giorno:null, tutte:false, cache:false, copia:null, fermoT:null};
+var db={sez:'incassi', div:'pag', usaPP:true, lista:false, schede:{}, pp:{}, vista:'mese', ym:'', giorno:null, tutte:false, tuttiT:false, piccole:false, cache:false, copia:null, fermoT:null};
 function dbN(v){ return v===null || v===undefined ? 0 : v; }
 function dbGrandi(v,dec){ return (v<-0.004?'−':'')+Math.abs(v).toLocaleString('it-IT',{minimumFractionDigits:dec||0,maximumFractionDigits:dec||0,useGrouping:'always'}); }
 function dbE(v){ return '€ '+dbGrandi(v,2); }
@@ -6354,6 +6381,36 @@ function dbPPMancanti(periodo){
   Object.keys(db.pp).forEach(function(d){ if(d.indexOf(periodo)===0) mesi[d.slice(0,7)]=1; });
   Object.keys(mesi).forEach(function(m){ for(var d=m+'-01'; d.indexOf(m)===0 && d<q; d=shift(d,1)) if(!db.pp[d] && !db.schede[d]) out.push(d); });
   return out.sort();
+}
+
+/* tasto sbagliato: quello incassato col POS (Quadra) contro quello battuto POS (Passepartout).
+   Vale solo per le sere chiuse su Quadra e non dipende dall'interruttore: qui Passepartout serve a controllare, non a contare.
+   v è la cifra; col segno più è stato pagato col POS e battuto contanti, col meno il contrario.
+   tipo «controlla»: la cifra c'è, ma non è uno scambio di tasto. */
+function dbTasto(x){
+  if(!x || x.pp || !dbCompleta(x) || typeof x.pos!=='number') return null;
+  var r=db.pp[x.giorno] || (x.passepartout && ppGiorno(x.passepartout)); if(!r || !(r.i>0)) return null;
+  var corr=dbN(x.corrispettivi), qui=r2(x.pos+dbN(x.satispay)+dbN(x.altri)), dif=dbN(x.differenza), tol=tolleranza();
+  /* le chiusure fatte col vecchio calcolo toglievano le mance dal POS: si vede dal contante atteso */
+  if(typeof x.atteso==='number' && typeof x.fondoIniziale==='number'){
+    var m=r2(x.atteso-(x.fondoIniziale+corr-qui-dbN(x.usciteTotale)+dbN(x.riserva)));
+    if(m>0.004 && m<=x.pos && Math.abs(m-dbN(x.mance))<0.005) qui=r2(qui-m);
+  }
+  var el=r2(qui-r.f), tot=r2(r.i-corr), o={d:x.giorno, qui:qui, la:r.f, v:el, dif:dif, tipo:null, chi:x.chi, nota:x.nota};
+  if(Math.abs(tot)>=tol && (Math.abs(el)<tol || Math.abs(el+tot)<tol)){
+    o.tipo='controlla'; o.v=tot; o.t='Totale diverso: Quadra '+dbE(corr)+', Passepartout '+dbE(r.i); return o;
+  }
+  if(Math.abs(el)<tol) return o;
+  /* se nel cassetto manca (o avanza) la stessa cifra, i contanti battuti tornano: non è uno scambio */
+  var stretto=Math.abs(el)>soglia ? Math.min(soglia,Math.abs(el)/2) : tol;
+  if(Math.abs(tot)<tol && Math.abs(dif)>=tol && dif*el>0 && Math.abs(el-dif)<stretto){
+    o.tipo='controlla'; o.t=el<0 ? 'Battuti POS, ma non ci sono né sul POS né in cassa' : 'In più sul POS, non battuti: forse una mancia o un conto non battuto'; return o;
+  }
+  o.tipo='tasto';
+  o.t=(el>0 ? 'Pagati col POS, battuti contanti' : 'Pagati in contanti, battuti POS')+'. POS incassato '+dbGrandi(qui,2)+', battuto '+dbGrandi(r.f,2)+
+    (Math.abs(dif)>=tol ? '. In cassa '+(dif<0?'mancano anche ':'ci sono anche ')+dbE(Math.abs(dif))+(dif<0?'':' in più') : '')+
+    (Math.abs(tot)>=tol ? '. Anche il totale è diverso di '+dbE(Math.abs(tot)) : '');
+  return o;
 }
 
 /* le tre divisioni dell'incasso: a e b sono le due parti, n quello che quel giorno non si sa dividere */
@@ -6426,6 +6483,11 @@ function dbCalcola(){
       });
     });
   });
+  var tasti=giorni.map(dbTasto).filter(Boolean).reverse(), grande=function(o){ return Math.abs(o.v)>soglia; };
+  R.confrontati=tasti.length;
+  R.tasti=tasti.filter(function(o){ return o.tipo==='tasto' && grande(o); });
+  R.daControllare=tasti.filter(function(o){ return o.tipo==='controlla' && grande(o); });
+  R.tastiPiccoli=tasti.filter(function(o){ return o.tipo && !grande(o); });
   R.div=dbDividi(giorni,db.div);
   /* i giorni che ci sono solo su Passepartout, anche quando non si contano */
   R.ppGiorni=Object.keys(db.pp).filter(function(d){ return d.indexOf(per)===0 && !db.schede[d] && db.pp[d].i>0; }).sort();
@@ -6482,6 +6544,9 @@ function dbDettaglio(d){
   h+='</div>';
   var voci=function(a,n){ return a&&a.length ? a.map(function(u){ return esc(u[n]||'—')+' '+eur(u.importo); }).join('<br>') : '—'; };
   if(c) h+=dbRiga('Contanti incassati',aE(x.contantiIncassati));
+  var ta=dbTasto(x);
+  if(ta && ta.tipo) h+=dbRiga('POS e altri incassati',dbE(ta.qui))+dbRiga('POS e altri battuti',dbE(ta.la))+
+    (ta.tipo==='tasto'?dbRiga(ta.v>0?'Pagati col POS, battuti contanti':'Pagati in contanti, battuti POS',dbE(Math.abs(ta.v)),'dbambra'):'<div class="dbs">'+ta.t+' ('+dbE(Math.abs(ta.v))+').</div>');
   if(sp) h+=dbRiga('Contanti',dbE(r2(sp.i-sp.f)))+dbRiga('POS, Satispay e altri',dbE(sp.f));
   h+=dbRiga('Uscite',voci(x.uscite,'motivo'))+dbRiga('Acconti',voci(x.acconti,'nome'))+dbRiga('Mance (già dentro)',aE(x.mance));
   if(x.riserva) h+=dbRiga('Aggiunto dalla riserva',aE(x.riserva));
@@ -6635,6 +6700,26 @@ function dbSezCassa(R){
   if(inc.length || R.mancanti.length) h+='<section><h3>Da sistemare</h3>'+inc.map(function(x){ return voce(x.giorno,dbData(x.giorno),'Manca la chiusura della sera'); }).join('')+
     R.mancanti.slice(0,10).map(function(d){ return voce(d,dbData(d),'Nessuna chiusura salvata'); }).join('')+(R.mancanti.length>10?'<div class="dbs">E altri '+(R.mancanti.length-10)+' giorni senza chiusure.</div>':'')+'</section>';
   if(R.sere.length) h+='<section><h3>Sere non chiuse su Quadra</h3>'+R.sere.map(function(x){ return voce(x.giorno,dbData(x.giorno),'Incasso preso da Passepartout, cassa non contata'); }).join('')+'</section>';
+  /* tasto sbagliato */
+  if(R.quadra){
+    var ass=function(l){ return dbSomma(l,function(o){ return Math.abs(o.v); }); }, gg=function(n){ return n+(n===1?' giorno':' giorni'); };
+    var riga=function(o){ return voce(o.d,dbData(o.d),o.t,dbE(Math.abs(o.v))); };
+    h+='<section id="dbTasti"><h3>Tasto sbagliato</h3>';
+    if(!R.confrontati) h+='<div class="dbsotto">Nessun giorno da confrontare: servono la chiusura della sera su Quadra e i dati di Passepartout.</div>';
+    else {
+      var piu=R.tasti.filter(function(o){ return o.v>0; }), meno=R.tasti.filter(function(o){ return o.v<0; });
+      h+='<div class="dbsotto">'+(R.tasti.length ? '<b>'+gg(R.tasti.length)+'</b> su '+R.confrontati+' controllati, <b>'+dbE(ass(R.tasti))+'</b> in tutto'+
+          (piu.length?'<br>Pagati col POS, battuti contanti: <b>'+dbE(ass(piu))+'</b>':'')+(meno.length?'<br>Pagati in contanti, battuti POS: <b>'+dbE(ass(meno))+'</b>':'')
+        : 'Nessun errore sopra '+dbE(soglia)+' in '+gg(R.confrontati)+'.')+'</div>';
+      h+=(db.tuttiT?R.tasti:R.tasti.slice(0,8)).map(riga).join('');
+      if(R.tasti.length>8) h+='<button type="button" class="dblink" data-a="tuttiT">'+(db.tuttiT?'Mostra solo gli ultimi':'Mostra tutti ('+R.tasti.length+')')+'</button>';
+      if(R.tastiPiccoli.length) h+='<div><button type="button" class="dblink" data-a="piccole" aria-expanded="'+db.piccole+'">Piccole differenze: '+gg(R.tastiPiccoli.length)+', '+dbE(ass(R.tastiPiccoli))+'</button></div>'+
+        (db.piccole?R.tastiPiccoli.map(riga).join(''):'');
+    }
+    h+='</section>';
+    if(R.daControllare.length) h+='<section id="dbControlla"><h3>Da controllare</h3><div class="dbs">POS o totale non tornano, ma non è uno scambio di tasto.</div>'+R.daControllare.map(function(o){
+      return voce(o.d,dbData(o.d),o.t,dbE(Math.abs(o.v)),'dbambra'); }).join('')+'</section>';
+  }
   var vis=db.tutte?R.diff:R.diff.slice(0,8);
   h+='<section><h3>Differenze di cassa</h3>';
   if(R.piccoli.length) h+='<div class="dbav">Piccoli ammanchi la sera (fino a '+eur(soglia)+'): '+R.piccoli.length+(R.piccoli.length===1?' volta':' volte')+', '+sgn(dbSomma(R.piccoli,function(a){return a.v;}))+' in tutto.</div>';
@@ -6804,7 +6889,7 @@ async function dbApri(){
     if(!(await requirePin('Dashboard','Serve il PIN del titolare'))) return;
   }
   var mio=++dbGiro, vivo=function(){ return mio===dbGiro && !$('dash').classList.contains('hide'); }, vista=null;
-  db.vista='mese'; db.sez='incassi'; db.lista=false; db.ym=servizioDate().slice(0,7); db.giorno=null; db.tutte=false; db.cache=false;
+  db.vista='mese'; db.sez='incassi'; db.lista=false; db.ym=servizioDate().slice(0,7); db.giorno=null; db.tutte=false; db.tuttiT=false; db.piccole=false; db.cache=false;
   $('dash').classList.remove('hide'); document.body.classList.add('dbaperta'); $('dash').scrollTop=0;
   dbSagoma(); dbFermo();
   var metti=function(schede,pp,cache){
@@ -6871,6 +6956,8 @@ $('dbBody').onclick=function(ev){
     if(db.ym>servizioDate().slice(0,7)) db.ym=servizioDate().slice(0,7); }
   else if(a==='chiudi') db.giorno=null;
   else if(a==='tutte') db.tutte=!db.tutte;
+  else if(a==='tuttiT') db.tuttiT=!db.tuttiT;
+  else if(a==='piccole') db.piccole=!db.piccole;
   else if(a==='lista') db.lista=!db.lista;
   else if(a==='pp'){ db.usaPP=!db.usaPP; db.giorno=null; dbRicorda(); }
   else if(a.indexOf('v:')===0){ db.div=a.slice(2); dbRicorda(); }
