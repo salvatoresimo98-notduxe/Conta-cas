@@ -12,10 +12,14 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Quadra">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.18.0/firebase-app.js" crossorigin>
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js" crossorigin>
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" crossorigin media="print" onload="this.media='all'">
 <script>try{ if(localStorage.getItem('quadra:tema')==='scuro' && !/^(principale|bar)$/.test(localStorage.getItem('quadra:device')||'')) document.documentElement.classList.add('scuro'); }catch(e){}
-try{ if(!/^(principale|bar)$/.test(localStorage.getItem('quadra:device')||'') && !window.quadraHost) document.documentElement.classList.add('apre'); }catch(e){}</script>
+try{ document.documentElement.classList.add('apre'); if(/^(principale|bar)$/.test(localStorage.getItem('quadra:device')||'') || window.quadraHost) document.documentElement.classList.add('incassa'); }catch(e){}</script>
 <style>
 :root{
   --bg:#f4f1ea; --card:#fff;
@@ -760,21 +764,38 @@ body.capo #helpBtn{width:auto;padding:0 14px;border-radius:999px;border:2px soli
 #apre{position:fixed;inset:0;z-index:110;background:var(--bg);color:var(--ink);display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;}
 html.apre #apre{display:flex;}
 html.apre body{overflow:hidden;}
-#apre strong{font-size:1.7rem;font-weight:800;letter-spacing:-.01em;}
-#apre i{width:34px;height:34px;border-radius:50%;border:3px solid var(--rule);border-top-color:var(--ink);animation:apregira .8s linear infinite;}
+#apre strong{font-size:2rem;font-weight:800;letter-spacing:-.03em;animation:compare .4s ease-out;}
+#apre i{width:132px;height:3px;border-radius:3px;background:var(--rule);position:relative;overflow:hidden;}
+#apre i::after{content:'';position:absolute;inset:0 auto 0 0;width:38%;border-radius:3px;background:var(--ink);animation:corre 1.15s cubic-bezier(.5,.1,.4,.9) infinite;}
 #apre span{color:var(--soft);font-weight:600;font-size:.95rem;line-height:1.45;max-width:300px;min-height:2.9em;}
+html.incassa:not(.lenta) #apre span{visibility:hidden;}
+/* uscita: la schermata sfuma e i riquadri entrano uno dopo l'altro */
+html.apre-esce #apre{display:flex;opacity:0;pointer-events:none;transition:opacity .28s ease-out;}
+html.apre-esce #apre i::after{animation-play-state:paused;}
+html.apre-esce #apre strong,html.apre-esce #apre i,html.apre-esce #apre div,html.apre-esce #apre span{opacity:0;transition:opacity .09s ease-out;}
+html.apre-esce header{animation:compare .3s ease-out;}
+html.apre-esce .cols .card,html.apre-esce .cols>*>*{animation:sale .42s cubic-bezier(.16,1,.3,1) backwards;}
+html.apre-esce .cols>*>*:nth-child(2){animation-delay:.05s;}
+html.apre-esce .cols>*>*:nth-child(3){animation-delay:.1s;}
+html.apre-esce .cols>*>*:nth-child(n+4){animation-delay:.15s;}
 #apre div{display:flex;flex-direction:column;gap:10px;width:100%;max-width:280px;min-height:106px;}
 #apre button{min-height:48px;border-radius:11px;border:1px solid var(--rule);background:var(--card);color:var(--ink);font:inherit;font-weight:700;}
 #apre button.p{background:var(--ink);color:var(--su);border-color:var(--ink);}
-@keyframes apregira{to{transform:rotate(360deg);}}
-@media (prefers-reduced-motion:reduce){#apre i{animation-duration:3s;}}
+@media (prefers-reduced-motion:reduce){#apre i::after{animation-duration:3s;}#apre strong,html.apre-esce header,html.apre-esce .cols .card,html.apre-esce .cols>*>*{animation:none;}}
 /* ============ caricamenti ============ */
 @keyframes compare{from{opacity:0;}}
 @keyframes sale{from{opacity:0;transform:translateY(12px);}}
 @keyframes pulsa{to{opacity:.45;}}
 @keyframes corre{from{transform:translateX(-100%);}to{transform:translateX(320%);}}
 #dash,#archive,#accArc,#uscArc,#manArc,#arkView,#aprDet{animation:compare .18s ease-out;}
-#archive .gbox,#accArc .gbox,#uscArc .gbox,#manArc .gbox,#arkView .gbox,#aprDet .gbox{animation:sale .24s cubic-bezier(.2,.8,.3,1);}
+.gbox{animation:sale .26s cubic-bezier(.16,1,.3,1);}
+#viewSet,#confirmSave,#satAsk,#firBox,#opSheet,#pinBox,#accSheet,#risSheet,#ripSheet,#persone,#guide,#mancia,#avvPranzo{animation:compare .16s ease-out;}
+#cShare{animation:sale .36s cubic-bezier(.16,1,.3,1);}
+#save,.gnav,.pinbtns button,.seg button,#pinOk,#firOk,#csYes,#leggiBtn,#apre button{transition:transform .12s ease-out,background-color .16s ease-out,color .16s ease-out,opacity .16s ease-out;}
+#save:active:not(:disabled),.gnav:active,.pinbtns button:active,.seg button:active,#pinOk:active,#firOk:active,#csYes:active,#leggiBtn:active,#apre button:active{transform:scale(.97);}
+/* in cassa, cambiando giorno o turno, i riquadri si attenuano finché non ci sono i numeri giusti */
+body:not(.consulta) .cols{transition:opacity .18s ease-out;}
+body.cambia:not(.consulta) .cols{opacity:.35;pointer-events:none;transition-delay:.05s;}
 .fresco{animation:compare .26s ease-out;}
 .osso{display:block;background:var(--rule);border-radius:7px;animation:pulsa .8s ease-in-out infinite alternate;}
 .ossor{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:13px 2px;border-bottom:1px solid var(--rule);}
@@ -787,7 +808,7 @@ html.apre body{overflow:hidden;}
 body.agg .dbtop::after{content:'aggiorno…';position:absolute;right:0;top:100%;margin-top:4px;line-height:1;font-size:.7rem;font-weight:600;color:var(--soft);background:var(--card);animation:compare .3s ease-out .3s backwards;}
 body.consulta .cols,body.consulta #capoScheda{transition:opacity .22s ease-out;}
 body.consulta.attesa .cols,body.consulta.attesa #capoScheda,body.consulta.attesa #ora{opacity:0;transition:none;pointer-events:none;}
-@media (prefers-reduced-motion:reduce){#dash,#archive,#accArc,#uscArc,#manArc,#arkView,#aprDet,.gbox,.fresco{animation:none !important;}.osso{animation:none;}#filo.su::after{animation-duration:3s;}}
+@media (prefers-reduced-motion:reduce){#save,.gnav,.pinbtns button,.seg button,#pinOk,#firOk,#csYes,#leggiBtn,#apre button{transition:none;}#cShare,#viewSet,#confirmSave,#satAsk,#firBox,#opSheet,#pinBox,#accSheet,#risSheet,#ripSheet,#persone,#guide,#mancia,#avvPranzo{animation:none !important;}#dash,#archive,#accArc,#uscArc,#manArc,#arkView,#aprDet,.gbox,.fresco{animation:none !important;}.osso{animation:none;}#filo.su::after{animation-duration:3s;}}
 body.consulta #segC{display:none !important;}
 body.consulta #temaB{display:flex;}
 #temaB button{display:flex;align-items:center;justify-content:center;width:40px;height:34px;padding:0;}
@@ -1205,7 +1226,7 @@ body.consulta .who{font-size:0;}
   var H=document.documentElement, E=function(i){ return document.getElementById(i); }, t1=null, t2=null;
   function lenta(){
     E('apreTxt').textContent=navigator.onLine===false ? 'Non c\'è internet.' : 'La connessione è lenta: sto ancora sincronizzando.';
-    E('apreRip').classList.remove('hide');
+    H.classList.add('lenta'); E('apreRip').classList.remove('hide');
     if(window.apre.dentro) E('apreLo').classList.remove('hide');
   }
   window.apre={
@@ -1213,10 +1234,14 @@ body.consulta .who{font-size:0;}
     su:function(){
       clearTimeout(t1); clearTimeout(t2);
       E('apreTxt').textContent='Sincronizzo…'; E('apreRip').classList.add('hide'); E('apreLo').classList.add('hide');
-      H.classList.add('apre');
-      t1=setTimeout(lenta, navigator.onLine===false ? 1500 : 7000); t2=setTimeout(lenta,12000);
+      H.classList.remove('lenta','apre-esce'); H.classList.add('apre');
+      t1=setTimeout(lenta, navigator.onLine===false ? 1500 : 7000); t2=setTimeout(function(){ if(H.classList.contains('incassa') && window.apre.viva) window.apre.via(); else lenta(); },12000);      /* in cassa non si resta mai fermi qui */
     },
-    via:function(){ clearTimeout(t1); clearTimeout(t2); H.classList.remove('apre'); },
+    viva:false,                        /* il programma principale è partito */
+    via:function(){
+      clearTimeout(t1); clearTimeout(t2); if(!H.classList.contains('apre')) return;
+      H.classList.remove('apre','lenta'); H.classList.add('apre-esce'); setTimeout(function(){ H.classList.remove('apre-esce'); },650);
+    },
     aperta:function(){ return H.classList.contains('apre'); },
     pronta:function(){ this.dentro=true; if(!E('apreRip').classList.contains('hide')) E('apreLo').classList.remove('hide'); }
   };
@@ -1502,7 +1527,7 @@ body.consulta .who{font-size:0;}
 </div>
 
 <div class="foot">
-  <div id="appVer" style="font-weight:800">Quadra — versione v1.3</div>
+  <div id="appVer" style="font-weight:800">Quadra — versione v1.4</div>
   <div id="pcVer" class="hide"></div>
 </div>
 </div>
@@ -1525,6 +1550,7 @@ const firebaseConfig = {
   appId: "1:290047624110:web:dde1e4642494fa4214be3f"
 };
 
+window.apre.viva=true;
 const fbApp = initializeApp(firebaseConfig);
 const fbAuth = getAuth(fbApp);
 /* cache locale persistente: l'app funziona anche senza rete
@@ -1668,13 +1694,27 @@ function leggiDoc(id){
   var p=performance.now()<pronte.fino && pronte.v[id];
   return p || getDoc(doc(fbDb,'kv',id));
 }
+/* all'avvio in cassa le letture del conteggio partono insieme al resto, non dopo */
+var anticipo={v:{},fino:0};
+function anticipa(){
+  if(consulta()) return;
+  var g=servizioDate(), v={};
+  [key(cassa,g,'pranzo'),key(cassa,g,'sera'),key(cassa,today(),'sera'),key('principale',g,'pranzo'),'fondo:'+cassa,'fondo:bar'].forEach(function(x){
+    var id=docId(x); if(v[id]) return; var p=getDoc(doc(fbDb,'kv',id)); p.catch(function(){}); v[id]=p; });
+  anticipo={v:v, fino:performance.now()+4000};
+}
 function preparaLetture(){
   pronte={v:{},fino:0};
-  if(!consulta() || !consVede) return;
-  var k=[key(cassa,date,turno),'fondo:'+cassa,'fondo:bar',key('bar',date,turno),key('principale',date,'pranzo')];
+  if(consulta() && !consVede) return;
+  var k=[key(cassa,date,turno),'fondo:'+cassa,'fondo:bar',key('principale',date,'pranzo')];
+  if(consulta() || barInUso) k.push(key('bar',date,turno));
+  if(!consulta()) k.push(key(cassa,date,'pranzo'));
   if(isCapo) k.push(key(cassa,date,'apertura'),key(cassa,date,'pomeriggio'));
   k.forEach(function(x){ var id=docId(x); if(pronte.v[id]) return;
-    var p=getDoc(doc(fbDb,'kv',id)); p.catch(function(){}); pronte.v[id]=p; });
+    var p=performance.now()<anticipo.fino && anticipo.v[id];
+    if(!p){ p=getDoc(doc(fbDb,'kv',id)); p.catch(function(){}); } pronte.v[id]=p; });
+  if(performance.now()<anticipo.fino) Object.keys(anticipo.v).forEach(function(id){ if(!pronte.v[id]) pronte.v[id]=anticipo.v[id]; });
+  anticipo={v:{},fino:0};                                    /* valgono una volta sola */
   pronte.fino=performance.now()+4000;
 }
 var attesaT=null;
@@ -1726,10 +1766,12 @@ async function readFondo(c,basta){
   var srcs = c==='bar'
     ? [{c:'bar',k:'keep',t:'keepTot'},{c:'principale',k:'keepB',t:'keepTotB'}]
     : [{c:'principale',k:'keep',t:'keepTot'}];
-  var d=today(); if(date>d) d=date;
-  for(var i=0;i<14;i++){
-    if(f && f.date && d<=f.date) break;
-    var got=await Promise.all(srcs.map(function(x){ return readDocSafe(key(x.c,d,'sera'),1,0); }));
+  /* dal più recente indietro, fino al giorno della copia: si leggono insieme, si guardano in ordine */
+  var d=today(), gg=[]; if(date>d) d=date;
+  for(var i=0;i<14 && !(f && f.date && d<=f.date);i++){ gg.push(d); d=shift(d,-1); }
+  var letti=await Promise.all(gg.map(function(g){ return Promise.all(srcs.map(function(x){ return readDocSafe(key(x.c,g,'sera'),1,0); })); }));
+  for(i=0;i<gg.length;i++){
+    var got=letti[i]; d=gg[i];
     var best=null;
     got.forEach(function(g,n){
       if(!g.v) return;
@@ -1741,7 +1783,6 @@ async function readFondo(c,basta){
       }catch(err){}
     });
     if(best) return {ok:true, v:senzaSpenti({qty:best.qty,total:best.total,date:best.date})};
-    d=shift(d,-1);
   }
   return {ok:r.ok, v:senzaSpenti(f)};
 }
@@ -3564,7 +3605,15 @@ function restoreDraft(st){
 
 /* ===================== caricamento ===================== */
 var giroCarico=0, caricato=null;
+/* in cassa il cambio di giorno o turno sfuma, e finché mancano i numeri i riquadri non si toccano */
+var giroVista=0;
 async function load(){
+  var g=++giroVista, cas=!consulta();
+  if(cas) document.body.classList.add('cambia');
+  try{ await caricaCheck(); }
+  finally{ if(g===giroVista){ document.body.classList.remove('cambia'); if(cas) pronte.fino=0; } }      /* dopo, si rilegge sempre dal server */
+}
+async function caricaCheck(){
   stashDraft();                                  /* conserva ciò che si stava compilando */
   /* se intanto parte un altro caricamento, questo si ferma: vale solo l'ultimo */
   var mio=++giroCarico;
@@ -3578,6 +3627,7 @@ async function load(){
   integ={ principale:{src:'riserva',qty:{}}, bar:{src:'altra',qty:{}} };
   $('fNota').value=''; $('fCorr').value=''; $('fPos').value=''; $('fAltri').value=''; $('fSat').value='';
 
+  var risPrima=risWatchDate!==date ? risLeggi(date) : null;
   var giaSalvato=await store.get(key(cassa,date,turno));
   if(mio!==giroCarico) return;
   conBar=barInUso; savedDoc=null;
@@ -3589,13 +3639,13 @@ async function load(){
   /* ultimo fondo lasciato in ciascuna cassa */
   lastFondo=null; lastFondoBar=null; fondoErr=false;
   var svelto=vistaChiusa && consulta();
-  var lf=await readFondo(cassa,svelto);
+  /* bar non in uso: basta l'ultima copia, non serve cercare indietro giorno per giorno */
+  var due=await Promise.all([readFondo(cassa,svelto), full?readFondo('bar',svelto||!conBar):null]), lf=due[0];
   if(mio!==giroCarico) return;
   if(!lf.ok) fondoErr=true;
   lastFondo=lf.v;
   if(full){
-    var lb=await readFondo('bar',svelto);
-    if(mio!==giroCarico) return;
+    var lb=due[1];
     if(!lb.ok) fondoErr=true;
     lastFondoBar=lb.v;
   }
@@ -3623,7 +3673,7 @@ async function load(){
     }
   }
 
-  if(risWatchDate!==date){ ris=await risLeggi(date); if(mio!==giroCarico) return; }
+  if(risPrima){ var rl=await risPrima; if(mio!==giroCarico) return; if(risWatchDate!==date) ris=rl; }
 
   Array.prototype.forEach.call(document.querySelectorAll('#segC button'),
     function(b){ b.classList.toggle('on',b.dataset.v===cassa); });
@@ -7474,7 +7524,9 @@ onAuthStateChanged(fbAuth, async function(user){
 
   if(booted) return;
   booted=true;
-  if(!consulta()) window.apre.via(); else if(!window.apre.aperta()) window.apre.su();
+  document.documentElement.classList.toggle('incassa',!consulta());
+  if(!window.apre.aperta()) window.apre.su();
+  anticipa();
 
   /* tutte insieme: una dopo l'altra, dal telefono, erano secondi di attesa */
   var letti={};
@@ -7496,6 +7548,7 @@ onAuthStateChanged(fbAuth, async function(user){
   /* sul telefono la prima schermata è l'archivio: il check di oggi si carica dietro, senza far aspettare */
   if(consulta()){ startLive(); renderOra(); window.apre.pronta(); aprePronta=true; apreFine(); }
   try{ await load(); renderDone(); }catch(e){ console.error(e); caricando=false; }
+  if(!consulta()) window.apre.via();
   startLive();
   inviaAvvisi();
   startAperturaWatch();

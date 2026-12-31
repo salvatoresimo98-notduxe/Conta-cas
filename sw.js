@@ -1,8 +1,9 @@
 /* Quadra — service worker
    IMPORTANTE: incrementa VERSION a ogni modifica dell'app,
    altrimenti il tablet continuerà a mostrare la versione vecchia. */
-const VERSION = 'v1.3-20261231';
+const VERSION = 'v1.4-20261231';
 const CACHE = 'conta-cassa-' + VERSION;
+const FISSI = 'quadra-fissi-1';      // pezzi esterni con la versione nell'indirizzo: non cambiano mai
 
 const ASSETS = [
   './',
@@ -58,28 +59,35 @@ self.addEventListener('notificationclick', event => {
   );
 });
 
-/* Strategia: network-first con fallback su cache.
-   Se c'è rete usa la versione aggiornata; se non c'è, apre comunque
-   l'app dalla cache. Le richieste non-GET e quelle esterne passano dirette. */
+/* Pagina: vince la rete, ma se tarda più di un secondo si apre quella già sul dispositivo
+   (la nuova arriva dietro e compare l'avviso). Senza rete si apre comunque.
+   Firebase e caratteri: una volta scaricati si prendono dal dispositivo. */
+function metti(dove, req, res) {
+  if (res && res.status === 200 && (res.type === 'basic' || res.type === 'cors')) {
+    const copia = res.clone();
+    return caches.open(dove).then(c => c.put(req, copia)).catch(() => {});
+  }
+  return Promise.resolve();
+}
 self.addEventListener('fetch', event => {
   const req = event.request;
-
   if (req.method !== 'GET') return;
-  if (new URL(req.url).origin !== self.location.origin) return;
+  const u = new URL(req.url);
 
-  event.respondWith(
-    fetch(req)
-      .then(res => {
-        if (res && res.status === 200 && res.type === 'basic') {
-          const copy = res.clone();
-          caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
-        }
-        return res;
-      })
-      .catch(() =>
-        caches.match(req).then(hit =>
-          hit || caches.match('index.html')
-        )
-      )
-  );
+  const fisso = (u.hostname === 'www.gstatic.com' && /^\/firebasejs\/\d+\.\d+\.\d+\//.test(u.pathname)) || u.hostname === 'fonts.gstatic.com';
+  if (fisso || u.hostname === 'fonts.googleapis.com') {
+    if (req.mode !== 'cors') return;
+    event.respondWith(caches.open(FISSI).then(c => c.match(req)).catch(() => null).then(hit =>
+      hit || fetch(req).then(res => { const salva = metti(FISSI, req, res); return salva.then(() => res); })));
+    return;
+  }
+  if (u.origin !== self.location.origin) return;
+
+  const rete = fetch(req);
+  event.waitUntil(rete.then(res => metti(CACHE, req, res)).catch(() => {}));      // anche se intanto si è aperta la copia
+  const copia = () => caches.match(req).then(hit => hit || (req.mode === 'navigate' ? caches.match('index.html') : undefined));
+  const lenta = req.mode === 'navigate'
+    ? new Promise(ok => setTimeout(() => copia().then(hit => { if (hit) ok(hit); }).catch(() => {}), 1000)) : null;
+  const vera = rete.then(res => res).catch(() => copia().then(hit => hit || caches.match('index.html')).then(hit => hit || Promise.reject(new Error('senza rete'))));
+  event.respondWith(lenta ? Promise.race([vera, lenta]) : vera);
 });
