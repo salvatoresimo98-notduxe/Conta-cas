@@ -1502,7 +1502,7 @@ body.consulta .who{font-size:0;}
 </div>
 
 <div class="foot">
-  <div id="appVer" style="font-weight:800">Quadra — versione v1.2</div>
+  <div id="appVer" style="font-weight:800">Quadra — versione v1.3</div>
   <div id="pcVer" class="hide"></div>
 </div>
 </div>
@@ -6191,6 +6191,8 @@ function costruisciScheda(giorno,sera,pranzo,mance){
              nota:pranzo.nota||'', chi:pranzo.by||null, ora:pranzo.ts||null, letture:aLetture(pranzo) }) : null,
     correzioni: aPrima(pranzo,'pranzo').concat(aPrima(sera,'sera'))
   };
+  var qp=pranzo && pranzo.psp;       /* battuto a pranzo su Passepartout: serve a dire se il tasto è stato sbagliato a pranzo o a cena */
+  if(qp && aN(qp.totale)!==null && aN(qp.fuori)!==null) scheda.pranzo.battuto={i:aN(qp.totale), f:aN(qp.fuori)};
   if(agg) scheda.riserva=agg;        /* solo quando c'è: le schede vecchie non cambiano */
   var q=sera && sera.psp;            /* come i giorni caricati dai video: stesse voci */
   if(q && typeof q.proforma==='number') q=ppGiorno({i:q.totale, f:q.fuori, c:q.coperti, s:q.scontrini, ft:q.fatture, p:q.proforma, sc:q.sconti, a:q.annulli, ac:q.annullate}); else q=null;
@@ -6398,6 +6400,23 @@ function dbPPMancanti(periodo){
    Vale solo per le sere chiuse su Quadra e non dipende dall'interruttore: qui Passepartout serve a controllare, non a contare.
    v è la cifra; col segno più è stato pagato col POS e battuto contanti, col meno il contrario.
    tipo «controlla»: la cifra c'è, ma non è uno scambio di tasto. */
+function dbTastoG(qui,la,corr,i,dif){
+  var tol=tolleranza(), el=r2(qui-la), tot=r2(i-corr), o={v:el, tipo:null, qui:qui, la:la, coda:''};
+  if(Math.abs(tot)>=tol && (Math.abs(el)<tol || Math.abs(el+tot)<tol)){
+    o.tipo='controlla'; o.v=tot; o.t='Totale diverso: Quadra '+dbE(corr)+', Passepartout '+dbE(i); return o;
+  }
+  if(Math.abs(el)<tol) return o;
+  /* se nel cassetto manca (o avanza) la stessa cifra, i contanti battuti tornano: non è uno scambio */
+  var stretto=Math.abs(el)>soglia ? Math.min(soglia,Math.abs(el)/2) : tol;
+  if(Math.abs(tot)<tol && Math.abs(dif)>=tol && dif*el>0 && Math.abs(el-dif)<stretto){
+    o.tipo='controlla'; o.insieme=true; o.t=el<0 ? 'Battuti POS, ma non ci sono né sul POS né in cassa' : 'In più sul POS, non battuti: forse una mancia o un conto non battuto'; return o;
+  }
+  o.tipo='tasto'; o.t=el>0 ? 'pagati col POS, battuti contanti' : 'pagati in contanti, battuti POS';
+  o.coda=(Math.abs(dif)>=tol ? '. In cassa '+(dif<0?'mancano anche ':'ci sono anche ')+dbE(Math.abs(dif))+(dif<0?'':' in più') : '')+
+    (Math.abs(tot)>=tol ? '. Anche il totale è diverso di '+dbE(Math.abs(tot)) : '');
+  return o;
+}
+/* un giorno: diviso in pranzo e cena se a pranzo si è letto Passepartout, altrimenti intero */
 function dbTasto(x){
   if(!x || x.pp || !dbCompleta(x) || typeof x.pos!=='number') return null;
   var r=db.pp[x.giorno] || (x.passepartout && ppGiorno(x.passepartout)); if(!r || !(r.i>0)) return null;
@@ -6407,21 +6426,22 @@ function dbTasto(x){
     var m=r2(x.atteso-(x.fondoIniziale+corr-qui-dbN(x.usciteTotale)+dbN(x.riserva)));
     if(m>0.004 && m<=x.pos && Math.abs(m-dbN(x.mance))<0.005) qui=r2(qui-m);
   }
-  var el=r2(qui-r.f), tot=r2(r.i-corr), o={d:x.giorno, qui:qui, la:r.f, v:el, dif:dif, tipo:null, chi:x.chi, nota:x.nota};
-  if(Math.abs(tot)>=tol && (Math.abs(el)<tol || Math.abs(el+tot)<tol)){
-    o.tipo='controlla'; o.v=tot; o.t='Totale diverso: Quadra '+dbE(corr)+', Passepartout '+dbE(r.i); return o;
-  }
-  if(Math.abs(el)<tol) return o;
-  /* se nel cassetto manca (o avanza) la stessa cifra, i contanti battuti tornano: non è uno scambio */
-  var stretto=Math.abs(el)>soglia ? Math.min(soglia,Math.abs(el)/2) : tol;
-  if(Math.abs(tot)<tol && Math.abs(dif)>=tol && dif*el>0 && Math.abs(el-dif)<stretto){
-    o.tipo='controlla'; o.t=el<0 ? 'Battuti POS, ma non ci sono né sul POS né in cassa' : 'In più sul POS, non battuti: forse una mancia o un conto non battuto'; return o;
-  }
-  o.tipo='tasto';
-  o.t=(el>0 ? 'Pagati col POS, battuti contanti' : 'Pagati in contanti, battuti POS')+'. POS incassato '+dbGrandi(qui,2)+', battuto '+dbGrandi(r.f,2)+
-    (Math.abs(dif)>=tol ? '. In cassa '+(dif<0?'mancano anche ':'ci sono anche ')+dbE(Math.abs(dif))+(dif<0?'':' in più') : '')+
-    (Math.abs(tot)>=tol ? '. Anche il totale è diverso di '+dbE(Math.abs(tot)) : '');
-  return o;
+  var tutto=dbTastoG(qui,r.f,corr,r.i,dif), p=x.pranzo, b=p && p.battuto, o={d:x.giorno, qui:qui, la:r.f, diviso:false, parti:[tutto]};
+  tutto.s=''; tutto.nota=p && p.corrispettivi>0 ? ' Pranzo non letto.' : '';
+  if(!b || typeof b.i!=='number' || typeof b.f!=='number' || typeof p.pos!=='number') return o;
+  var cp=dbN(p.corrispettivi), qp=r2(p.pos+dbN(p.satispay)+dbN(p.altri)), dp=dbN(p.differenza);
+  var fai=function(k){ return [dbTastoG(r2(qp-k),b.f,cp,b.i,r2(dp-k)), dbTastoG(r2(qui-qp+k),r2(r.f-b.f),r2(corr-cp),r2(r.i-b.i),r2(dif-dp+k))]; };
+  var due=fai(0), k=due[0].v;
+  /* un conto pagato mentre a pranzo si facevano le letture: avanza a pranzo e la sera è sparito. Non è un errore */
+  if(due[0].insieme && Math.abs(r2(dif-dp+k))<Math.max(tol,Math.min(soglia,Math.abs(k)/2))) due=fai(k);
+  if(!due[0].tipo && !due[1].tipo && tutto.tipo) return o;      /* spiccioli sparsi: resta il giorno intero */
+  due[0].s='pranzo'; due[1].s='cena'; due[0].nota=due[1].nota='';
+  o.parti=due; o.diviso=true; return o;
+}
+function dbTastoT(q){
+  var A={pranzo:'A pranzo', cena:'A cena'}[q.s];
+  if(q.tipo==='controlla') return (A?A+': '+q.t.charAt(0).toLowerCase()+q.t.slice(1):q.t);
+  return A ? A+' '+dbE(Math.abs(q.v))+' '+q.t+q.coda : dbMaiusc(q.t)+'. POS incassato '+dbGrandi(q.qui,2)+', battuto '+dbGrandi(q.la,2)+q.coda+(q.nota?'.'+q.nota:'');
 }
 
 /* annulli di un giorno: fiscali (a) e di comanda (ac). Come per il tasto, non dipende dall'interruttore.
@@ -6504,11 +6524,14 @@ function dbCalcola(){
       });
     });
   });
-  var tasti=giorni.map(dbTasto).filter(Boolean).reverse(), grande=function(o){ return Math.abs(o.v)>soglia; };
-  R.confrontati=tasti.length;
-  R.tasti=tasti.filter(function(o){ return o.tipo==='tasto' && grande(o); });
-  R.daControllare=tasti.filter(function(o){ return o.tipo==='controlla' && grande(o); });
-  R.tastiPiccoli=tasti.filter(function(o){ return o.tipo && !grande(o); });
+  var tasti=giorni.map(dbTasto).filter(Boolean).reverse(), grande=function(q){ return Math.abs(q.v)>soglia; };
+  R.confrontati=tasti.length; R.tasti=[]; R.daControllare=[]; R.tastiPiccoli=[];
+  tasti.forEach(function(o){
+    var sb=o.parti.filter(function(q){ return q.tipo==='tasto'; });
+    if(sb.some(grande)) R.tasti.push({d:o.d, parti:sb, v:dbSomma(sb,function(q){ return Math.abs(q.v); }), t:sb.map(dbTastoT).join('<br>')});
+    else sb.forEach(function(q){ R.tastiPiccoli.push({d:o.d, v:q.v, t:dbTastoT(q)}); });
+    o.parti.forEach(function(q){ if(q.tipo==='controlla') (grande(q)?R.daControllare:R.tastiPiccoli).push({d:o.d, v:q.v, t:dbTastoT(q)}); });
+  });
   var gan={}; Object.keys(db.pp).concat(Object.keys(db.schede)).forEach(function(d){ if(d.slice(0,per.length)===per && d<=servizioDate()) gan[d]=1; });
   R.annulli=Object.keys(gan).sort().reverse().map(dbAnnullo).filter(Boolean);
   R.div=dbDividi(giorni,db.div);
@@ -6568,8 +6591,10 @@ function dbDettaglio(d){
   var voci=function(a,n){ return a&&a.length ? a.map(function(u){ return esc(u[n]||'—')+' '+eur(u.importo); }).join('<br>') : '—'; };
   if(c) h+=dbRiga('Contanti incassati',aE(x.contantiIncassati));
   var ta=dbTasto(x);
-  if(ta && ta.tipo) h+=dbRiga('POS e altri incassati',dbE(ta.qui))+dbRiga('POS e altri battuti',dbE(ta.la))+
-    (ta.tipo==='tasto'?dbRiga(ta.v>0?'Pagati col POS, battuti contanti':'Pagati in contanti, battuti POS',dbE(Math.abs(ta.v)),'dbambra'):'<div class="dbs">'+ta.t+' ('+dbE(Math.abs(ta.v))+').</div>');
+  var tq=ta ? ta.parti.filter(function(q){ return q.tipo; }) : [];
+  if(tq.length) h+=dbRiga('POS e altri incassati',dbE(ta.qui))+dbRiga('POS e altri battuti',dbE(ta.la))+tq.map(function(q){
+    var A={pranzo:'A pranzo: ', cena:'A cena: '}[q.s]||'';
+    return q.tipo==='tasto' ? dbRiga(A?A+q.t:dbMaiusc(q.t),dbE(Math.abs(q.v)),'dbambra') : '<div class="dbs">'+dbTastoT(q)+' ('+dbE(Math.abs(q.v))+').</div>'; }).join('');
   if(sp) h+=dbRiga('Contanti',dbE(r2(sp.i-sp.f)))+dbRiga('POS, Satispay e altri',dbE(sp.f));
   h+=dbRiga('Uscite',voci(x.uscite,'motivo'))+dbRiga('Acconti',voci(x.acconti,'nome'))+dbRiga('Mance (già dentro)',aE(x.mance));
   if(x.riserva) h+=dbRiga('Aggiunto dalla riserva',aE(x.riserva));
@@ -6755,13 +6780,16 @@ function dbSezCassa(R){
     h+='<section id="dbTasti"><h3>Tasto sbagliato</h3>';
     if(!R.confrontati) h+='<div class="dbsotto">Nessun giorno da confrontare: servono la chiusura della sera su Quadra e i dati di Passepartout.</div>';
     else {
-      var piu=R.tasti.filter(function(o){ return o.v>0; }), meno=R.tasti.filter(function(o){ return o.v<0; });
+      var tp=[]; R.tasti.forEach(function(o){ tp=tp.concat(o.parti); });
+      var di=function(f){ return tp.filter(f); }, piu=di(function(q){ return q.v>0; }), meno=di(function(q){ return q.v<0; });
+      var turno=function(s,nome){ var l=di(function(q){ return q.s===s; }); return l.length ? '<br>'+nome+': <b>'+dbE(ass(l))+'</b> in '+gg(l.length) : ''; };
       h+='<div class="dbsotto">'+(R.tasti.length ? '<b>'+gg(R.tasti.length)+'</b> su '+R.confrontati+' controllati, <b>'+dbE(ass(R.tasti))+'</b> in tutto'+
+          turno('pranzo','A pranzo')+turno('cena','A cena')+(di(function(q){ return q.s; }).length?turno('','Pranzo non letto, non si sa'):'')+
           (piu.length?'<br>Pagati col POS, battuti contanti: <b>'+dbE(ass(piu))+'</b>':'')+(meno.length?'<br>Pagati in contanti, battuti POS: <b>'+dbE(ass(meno))+'</b>':'')
         : 'Nessun errore sopra '+dbE(soglia)+' in '+gg(R.confrontati)+'.')+'</div>';
       h+=(db.tuttiT?R.tasti:R.tasti.slice(0,8)).map(riga).join('');
       if(R.tasti.length>8) h+='<button type="button" class="dblink" data-a="tuttiT">'+(db.tuttiT?'Mostra solo gli ultimi':'Mostra tutti ('+R.tasti.length+')')+'</button>';
-      if(R.tastiPiccoli.length) h+='<div><button type="button" class="dblink" data-a="piccole" aria-expanded="'+db.piccole+'">Piccole differenze: '+gg(R.tastiPiccoli.length)+', '+dbE(ass(R.tastiPiccoli))+'</button></div>'+
+      if(R.tastiPiccoli.length) h+='<div><button type="button" class="dblink" data-a="piccole" aria-expanded="'+db.piccole+'">Piccole differenze: '+gg(Object.keys(R.tastiPiccoli.reduce(function(m,o){ m[o.d]=1; return m; },{})).length)+', '+dbE(ass(R.tastiPiccoli))+'</button></div>'+
         (db.piccole?R.tastiPiccoli.map(riga).join(''):'');
     }
     h+='</section>';
@@ -7074,12 +7102,15 @@ function ppFile(testo){
   var f=ripJ(testo), g={}, ieri=shift(servizioDate(),-1);
   if(!ripOggetto(f) || f.tipo!=='storico-passepartout' || !ripOggetto(f.giorni)) return {no:'Questo non è un file dello storico di Passepartout.'};
   var dd=Object.keys(f.giorni).sort(); if(!dd.length || dd.length>1500) return {no:'Nel file non ci sono giorni.'};
+  var salta=dd.filter(function(d){ return ppData(d) && d>ieri; });      /* giornata non ancora finita: si salta solo quella */
+  dd=dd.filter(function(d){ return salta.indexOf(d)<0; });
+  if(!dd.length) return {no:'La giornata non è ancora finita: riprova dopo le 4 di notte.'};
   for(var i=0;i<dd.length;i++){
-    var d=dd[i], r=ppData(d) && d<=ieri && ppGiorno(f.giorni[d]);
+    var d=dd[i], r=ppData(d) && ppGiorno(f.giorni[d]);
     if(!r) return {no:'C\'è un giorno che non va ('+d.slice(0,12)+'): non ho caricato niente.'};
     g[d]=r;
   }
-  return {g:g};
+  return {g:g, salta:salta};
 }
 $('ppCarica').onclick=function(){ if(ppOccupato || !ppPuo()) return; $('ppFile').value=''; $('ppFile').click(); };
 $('ppNo').onclick=function(){ if(!ppOccupato) ppImposta(); };
@@ -7106,7 +7137,8 @@ $('ppFile').onchange=async function(){
     if(com.length) h+='<div class="tip">'+(com.length===1?'1 giorno era già caricato con lo stesso incasso: aggiorno':com.length+' giorni erano già caricati con lo stesso incasso: aggiorno')+' solo gli altri dati.</div>';
     if(cam.length) h+='<div class="tip">'+(cam.length===1?'1 giorno era già caricato con cifre diverse e viene sostituito: ':cam.length+' giorni erano già caricati con cifre diverse e vengono sostituiti: ')+
       cam.slice(0,6).map(function(d){ return dbData(d)+' ('+eur(gia[d].i)+' → '+eur(metti[d].i)+')'; }).join(', ')+(cam.length>6?'…':'')+'</div>';
-    ppPulisci((sal?sal+(sal===1?' giorno c\'è già in Quadra: l\'incasso resta quello di Quadra, prendo solo documenti, coperti e annulli. ':' giorni ci sono già in Quadra: l\'incasso resta quello di Quadra, prendo solo documenti, coperti e annulli. '):'')+(ugu?ugu+(ugu===1?' era già caricato uguale. ':' erano già caricati uguali. '):'')+
+    var sl=f.salta||[];
+    ppPulisci((sl.length?'Salto '+(sl.length===1?'il '+ppGG(sl[0])+': la giornata non è ancora finita, ricarica':sl.length+' giornate non ancora finite: ricarica')+' il file dopo le 4 di notte. ':'')+(sal?sal+(sal===1?' giorno c\'è già in Quadra: l\'incasso resta quello di Quadra, prendo solo documenti, coperti e annulli. ':' giorni ci sono già in Quadra: l\'incasso resta quello di Quadra, prendo solo documenti, coperti e annulli. '):'')+(ugu?ugu+(ugu===1?' era già caricato uguale. ':' erano già caricati uguali. '):'')+
       (tutti.length?'Controlla i totali e conferma.':'Non c\'è niente di nuovo da caricare.'));
     if(!tutti.length) return;
     $('ppRiep').innerHTML=h; ppNuovo=metti; $('ppConf').classList.remove('hide');
